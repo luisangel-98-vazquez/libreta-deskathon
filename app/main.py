@@ -5,6 +5,8 @@ Arranque: uvicorn app.main:app --reload
 
 from __future__ import annotations
 
+import functools
+import json
 import logging
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -15,7 +17,7 @@ from fastapi.responses import PlainTextResponse
 from sqlmodel import Session
 
 from app import eventos, orquestador
-from app.canales.whatsapp import parsear_webhook
+from app.canales.whatsapp import firma_valida, parsear_webhook
 from app.config import config
 from app.contratos import EventoPublico, MensajeEntrante, TipoEvento
 from app.db import crear_tablas, engine, sesion
@@ -72,10 +74,28 @@ async def _procesar_seguro(mensaje: MensajeEntrante) -> None:
             eventos.registrar(s, TipoEvento.error, datos)
 
 
+@functools.cache
+def _avisar_sin_firma() -> None:
+    """Una sola vez por proceso: sin App Secret no se verifica quién manda al webhook."""
+    log.warning("WHATSAPP_APP_SECRET vacío: el webhook acepta POST sin verificar la firma de Meta.")
+
+
 @app.post("/webhook/whatsapp")
 async def recibir_whatsapp(request: Request, tareas: BackgroundTasks, s: SesionDB) -> dict:
-    """Responde 200 de inmediato; el trabajo sigue en segundo plano."""
-    payload = await request.json()
+    """Verifica la firma de Meta, responde 200 de inmediato y sigue en segundo plano."""
+    cuerpo = await request.body()
+    if config.whatsapp_app_secret:
+        firma = request.headers.get("X-Hub-Signature-256")
+        if not firma_valida(cuerpo, firma, config.whatsapp_app_secret):
+            raise HTTPException(status_code=403, detail="firma inválida")
+    else:
+        _avisar_sin_firma()
+    try:
+        payload = json.loads(cuerpo)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="JSON inválido") from e
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="JSON inválido")
     for mensaje in parsear_webhook(payload):
         eventos.registrar(
             s,
