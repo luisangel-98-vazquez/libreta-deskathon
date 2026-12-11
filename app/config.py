@@ -23,6 +23,8 @@ class Config:
     whatsapp_phone_number_id: str = field(default_factory=lambda: _get("WHATSAPP_PHONE_NUMBER_ID"))
     whatsapp_verify_token: str = field(default_factory=lambda: _get("WHATSAPP_VERIFY_TOKEN"))
     whatsapp_api_version: str = field(default_factory=lambda: _get("WHATSAPP_API_VERSION"))
+    # App Secret (panel de Meta > Configuración de la app > Básica): firma los POST del webhook.
+    whatsapp_app_secret: str = field(default_factory=lambda: _get("WHATSAPP_APP_SECRET"))
     telegram_bot_token: str = field(default_factory=lambda: _get("TELEGRAM_BOT_TOKEN"))
     groq_api_key: str = field(default_factory=lambda: _get("GROQ_API_KEY"))
     stt_local: bool = field(default_factory=lambda: _get("STT_LOCAL", "0") == "1")
