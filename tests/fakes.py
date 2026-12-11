@@ -12,6 +12,7 @@ del módulo, no importando la función suelta.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,6 +66,8 @@ class LlamadaLLM:
 class LLMFalso:
     """Respuestas programadas en cola, en el orden en que se piden.
 
+    No valida contra `esquema`: eso lo hace quien llama (Escucha con Pydantic).
+
     - `json_respuestas`: lo que devolverá cada `extraer_json` (dicts).
     - `textos`: lo que devolverá cada `responder_con_herramientas`.
     - `herramientas_a_llamar`: [(nombre, kwargs)] que se ejecutan antes de devolver el texto,
@@ -94,7 +97,10 @@ class LLMFalso:
     ) -> str:
         self.llamadas.append(LlamadaLLM("responder_con_herramientas", sistema, usuario))
         for nombre, kwargs in self.herramientas_a_llamar:
-            self.resultados_herramientas.append((nombre, herramientas[nombre](**kwargs)))
+            resultado = herramientas[nombre](**kwargs)
+            if inspect.isawaitable(resultado):
+                resultado = await resultado
+            self.resultados_herramientas.append((nombre, resultado))
         self.herramientas_a_llamar = []
         assert self.textos, "LLMFalso: no hay texto programado"
         return self.textos.pop(0)

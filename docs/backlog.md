@@ -49,11 +49,11 @@ siguiente parte de ese `master`.
 
 | Ola | Tareas en paralelo (código) | Personas, en paralelo | Empieza cuando |
 | --- | --- | --- | --- |
-| 0 | Fase 0: base común en `chore/fase-0` | Elegir proveedor del LLM y crear llaves; INF-03; INF-02; grabaciones IA-05 | — |
+| 0 | Fase 0: base común en `chore/fase-0` | Llaves de AI Studio (LLM) y Groq (STT); INF-03; INF-02; grabaciones IA-05 | — |
 | 1 | IA-01, IA-02 · LIB-01 · INF-04, INF-05 · PAN-01 | Siguen INF-02 e IA-05 | Fase 0 unida |
 | 2 | IA-03, IA-04 · LIB-02, LIB-03, LIB-04 · PAN-02 | Revisar casos de IA-05 | Ola 1 unida |
-| 3 | IA-07 · LIB-05, LIB-07, LIB-06 + IA-08 (mismo subagente) · ORQ-01 | — | Ola 2 unida |
-| 4 | IA-06 · PAN-03 · INF-06 · primera prueba real por WhatsApp | Prueba con usuario | ORQ-01 unido e INF-02 listo |
+| 3 | LIB-05, LIB-07 · LIB-06 + IA-08 (libreta-cobros, misma rama) · ORQ-01 | — | Ola 2 unida |
+| 4 | IA-06, IA-07 · PAN-03 · INF-06 · primera prueba real por WhatsApp | Prueba con usuario | ORQ-01 unido e INF-02 listo |
 | 5 | Ajustes de PAN-04 | PAN-04, PAN-05 | Demo funcionando |
 
 ### Archivos compartidos (para que los PR no choquen)
@@ -62,7 +62,7 @@ siguiente parte de ese `master`.
 | --- | --- |
 | `pyproject.toml` | Las dependencias de las olas 1 y 2 entran en la Fase 0. Una tarea que necesite otra lo dice en su PR. |
 | `app/main.py` | Lo tocan LIB-02, LIB-06 y ORQ-01. Dentro de una ola, el segundo en unirse rebasa sobre `master`. |
-| `app/agentes/cobrador.py` | LIB-06 e IA-08 los hace el mismo subagente, en la misma rama. |
+| `app/agentes/cobrador.py` | LIB-06 e IA-08 los hace `libreta-cobros` en la misma rama; toca `app/agentes/prompts/cobrador.md` (de agentes-ia) y lo dice en el PR (regla 9). |
 | `app/textos.py` | Sólo panel-ux lo edita; quien necesite un texto nuevo lo pide en su PR. |
 | `app/ia/llm.py`, `app/ia/stt.py` | Se llaman siempre por módulo (`from app.ia import llm`) para que los fixtures de `tests/fakes.py` los reemplacen. |
 
@@ -101,6 +101,7 @@ reales de IA-05 se anonimizan (nombres y montos cambiados) antes de mandarlas al
 - [ ] `enviar_texto`, `enviar_botones` (máx. 3, títulos ≤ 20) y `descargar_audio` implementados
   según la documentación oficial de la Cloud API.
 - [ ] Pruebas con `httpx` simulado: verifican URL, cabeceras y cuerpo; sin llamadas reales.
+- [ ] Si `WHATSAPP_API_VERSION` está vacía, error claro en español (no armar `graph.facebook.com//…`).
 
 ### INF-05 · Telegram
 **Archivos:** `app/canales/telegram.py`, `scripts/telegram_polling.py`, pruebas.
