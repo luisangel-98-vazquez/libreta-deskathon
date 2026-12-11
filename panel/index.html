@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Libreta por voz · Panel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="panel.js" defer></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="marca-titulo">Libreta por voz</span>
+      <span class="marca-sub">Tú hablas, yo anoto.</span>
+    </div>
+    <ul class="leyenda" aria-label="Qué significa cada color">
+      <li><span class="muestra muestra-cliente"></span>Cliente</li>
+      <li><span class="muestra muestra-dinero"></span>Dinero</li>
+      <li><span class="muestra muestra-sugerido"></span>Precio de siempre</li>
+    </ul>
+    <div id="estado" class="estado estado-esperando" role="status" aria-live="polite">
+      <span class="estado-punto"></span><span id="estado-texto">Conectando…</span>
+    </div>
+    <button id="repetir" class="boton" type="button" hidden>Ver de nuevo</button>
+  </header>
+
+  <main class="columnas">
+    <section class="columna columna-eventos" aria-labelledby="t-eventos">
+      <h2 id="t-eventos">Lo que va pasando</h2>
+      <ol id="eventos" class="eventos"></ol>
+    </section>
+
+    <section class="columna columna-nota" aria-labelledby="t-nota">
+      <h2 id="t-nota">La nota</h2>
+      <div id="nota" class="nota"></div>
+    </section>
+
+    <section class="columna columna-libreta" aria-labelledby="t-libreta">
+      <h2 id="t-libreta">Mi libreta</h2>
+      <div id="libreta" class="libreta"></div>
+    </section>
+  </main>
+
+  <noscript>
+    <p class="aviso-noscript">Este panel necesita JavaScript para mostrar la libreta.</p>
+  </noscript>
+</body>
+</html>
