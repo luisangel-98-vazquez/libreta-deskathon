@@ -1,0 +1,29 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "Apúntale a la señora Rosa un kilo de huevo de cuarenta y dos y una leche de veintiocho cincuenta",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "la señora Rosa",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "huevo 1 kg",
+        "cantidad": 1,
+        "precio_unitario_centavos": 4200,
+        "precio_sugerido": false
+      },
+      {
+        "descripcion": "leche",
+        "cantidad": 1,
+        "precio_unitario_centavos": 2850,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": null,
+    "dudas": [],
+    "texto_original": "Apúntale a la señora Rosa un kilo de huevo de cuarenta y dos y una leche de veintiocho cincuenta"
+  }
+}

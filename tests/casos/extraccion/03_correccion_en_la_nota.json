@@ -1,0 +1,23 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "Don Pepe se llevó dos, no, tres refrescos de a dieciocho",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "Don Pepe",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "refresco",
+        "cantidad": 3,
+        "precio_unitario_centavos": 1800,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": null,
+    "dudas": [],
+    "texto_original": "Don Pepe se llevó dos, no, tres refrescos de a dieciocho"
+  }
+}

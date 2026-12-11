@@ -1,0 +1,23 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "Le cambié la llave del lavabo a doña Carmen, son trescientos cincuenta, me paga a fin de mes",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "doña Carmen",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "cambio de llave del lavabo",
+        "cantidad": 1,
+        "precio_unitario_centavos": null,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": 35000,
+    "fecha_pago": "2026-12-31",
+    "dudas": [],
+    "texto_original": "Le cambié la llave del lavabo a doña Carmen, son trescientos cincuenta, me paga a fin de mes"
+  }
+}

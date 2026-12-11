@@ -1,0 +1,23 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "La de la casa azul se llevó unas Sabritas, me paga mañana",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": null,
+      "referencia": "la de la casa azul"
+    },
+    "conceptos": [
+      {
+        "descripcion": "Sabritas",
+        "cantidad": 1,
+        "precio_unitario_centavos": null,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": "2026-12-16",
+    "dudas": [],
+    "texto_original": "La de la casa azul se llevó unas Sabritas, me paga mañana"
+  }
+}

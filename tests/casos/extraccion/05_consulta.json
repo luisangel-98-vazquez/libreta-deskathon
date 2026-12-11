@@ -1,0 +1,16 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "¿Cuánto me debe Don Pepe?",
+  "esperado": {
+    "intencion": "consultar",
+    "cliente": {
+      "nombre": "Don Pepe",
+      "referencia": null
+    },
+    "conceptos": [],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": null,
+    "dudas": [],
+    "texto_original": "¿Cuánto me debe Don Pepe?"
+  }
+}

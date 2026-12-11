@@ -1,0 +1,30 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "Don Pepe se llevó dos Coca de 600 y un pan de ocho, me paga el viernes",
+  "nota": "Caso de la demo: precio de la Coca no se dice (lo completa el catálogo).",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "Don Pepe",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "Coca-Cola 600 ml",
+        "cantidad": 2,
+        "precio_unitario_centavos": null,
+        "precio_sugerido": false
+      },
+      {
+        "descripcion": "pan",
+        "cantidad": 1,
+        "precio_unitario_centavos": 800,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": "2026-12-18",
+    "dudas": [],
+    "texto_original": "Don Pepe se llevó dos Coca de 600 y un pan de ocho, me paga el viernes"
+  }
+}

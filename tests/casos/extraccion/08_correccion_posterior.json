@@ -1,0 +1,23 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "No, eran tres panes, no dos",
+  "esperado": {
+    "intencion": "corregir",
+    "cliente": {
+      "nombre": null,
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "pan",
+        "cantidad": 3,
+        "precio_unitario_centavos": null,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": null,
+    "dudas": [],
+    "texto_original": "No, eran tres panes, no dos"
+  }
+}

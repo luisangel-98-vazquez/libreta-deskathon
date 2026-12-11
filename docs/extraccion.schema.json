@@ -1,0 +1,148 @@
+{
+  "$defs": {
+    "Cliente": {
+      "properties": {
+        "nombre": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Como lo dice el usuario: 'Don Pepe', 'Rosa'.",
+          "title": "Nombre"
+        },
+        "referencia": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pista si no hay nombre: 'la de la casa azul'.",
+          "title": "Referencia"
+        }
+      },
+      "title": "Cliente",
+      "type": "object"
+    },
+    "Concepto": {
+      "properties": {
+        "descripcion": {
+          "description": "Producto o trabajo, normalizado: 'Coca-Cola 600 ml'.",
+          "title": "Descripcion",
+          "type": "string"
+        },
+        "cantidad": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Cantidad",
+          "type": "integer"
+        },
+        "precio_unitario_centavos": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sólo si se dijo. Si no se dijo, None.",
+          "title": "Precio Unitario Centavos"
+        },
+        "precio_sugerido": {
+          "default": false,
+          "description": "True si el precio salió del catálogo, no de la voz.",
+          "title": "Precio Sugerido",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "descripcion"
+      ],
+      "title": "Concepto",
+      "type": "object"
+    },
+    "Intencion": {
+      "enum": [
+        "registrar_cargo",
+        "registrar_abono",
+        "consultar",
+        "corregir",
+        "otro"
+      ],
+      "title": "Intencion",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "intencion": {
+      "$ref": "#/$defs/Intencion"
+    },
+    "cliente": {
+      "$ref": "#/$defs/Cliente"
+    },
+    "conceptos": {
+      "items": {
+        "$ref": "#/$defs/Concepto"
+      },
+      "title": "Conceptos",
+      "type": "array"
+    },
+    "monto_mencionado_centavos": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Total o abono dicho en voz, si se dijo.",
+      "title": "Monto Mencionado Centavos"
+    },
+    "fecha_pago": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Fecha absoluta calculada desde la fecha de referencia.",
+      "title": "Fecha Pago"
+    },
+    "texto_original": {
+      "default": "",
+      "title": "Texto Original",
+      "type": "string"
+    },
+    "dudas": {
+      "description": "Partes que no se entendieron; nunca se inventan.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Dudas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "intencion"
+  ],
+  "title": "Extraccion",
+  "type": "object"
+}

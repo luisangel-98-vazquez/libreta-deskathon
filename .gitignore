@@ -1,0 +1,11 @@
+.env
+*.db
+*.db-*
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+audios/
+CLAUDE.local.md
+.claude/settings.local.json
