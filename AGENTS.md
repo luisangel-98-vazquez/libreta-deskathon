@@ -62,4 +62,4 @@ lanza `NotImplementedError("<ID>")`: `grep -rn 'NotImplementedError("IA-04")' ap
 3. Implementa, con pruebas. Antes de terminar: `pytest` en verde y `ruff check .` sin errores.
 4. Commit con el ID: `IA-04: Escucha extrae a contrato`.
 5. PR pequeño con: qué hace, cómo se probó, qué casos cubre, y `Cierra <ID>`.
-6. Otra persona revisa (o el subagente `revisor`) antes de unir a `main`.
+6. Otra persona revisa (o el subagente `revisor`) antes de unir a `master`.

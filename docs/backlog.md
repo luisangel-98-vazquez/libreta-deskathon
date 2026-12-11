@@ -1,12 +1,14 @@
-# Backlog: división por persona y por agente
+# Backlog: división por frente y por agente
 
-Cuatro personas, un frente cada una. Cada persona dirige al subagente de su frente
-(`.claude/agents/` o `.opencode/agents/`) y revisa sus PR. **Quién** dice si la tarea la hace
-una persona (decisiones, cuentas, grabaciones), el agente (código) o ambos.
+Todo el código lo hace **Claude Code con sus subagentes** (`.claude/agents/`): la sesión principal
+coordina, delega cada tarea en el subagente de su frente, pide revisión al `revisor` y une a
+`master`. **Quién** dice si la tarea la hace una persona (decisiones, cuentas, grabaciones), el
+agente (código) o ambos.
 
 Ya está en el esqueleto: contratos en código, Contador básico, tablas, eventos y
 `GET /api/eventos`, verificación y lectura del webhook de WhatsApp, prompts iniciales, 8 casos
-de prueba de Escucha y CI.
+de prueba de Escucha y CI. La Fase 0 agrega dobles de prueba (`tests/fakes.py`) y la
+configuración que necesitan las olas 1 y 2.
 
 ## Resumen
 
@@ -14,11 +16,11 @@ de prueba de Escucha y CI.
 | --- | --- | --- | --- | --- | --- |
 | INF-02 | App de Meta, número de prueba y webhook verificado | canal-infra | Persona | INF-03 | Vie 11 |
 | INF-03 | Túnel HTTPS (o despliegue) con URL estable | canal-infra | Ambos | — | Vie 11 |
-| INF-04 | WhatsApp: enviar texto, botones y descargar audio | canal-infra | Agente | INF-02 | Sáb 12 |
+| INF-04 | WhatsApp: enviar texto, botones y descargar audio | canal-infra | Agente | — (INF-02 sólo para probar en real) | Sáb 12 |
 | INF-05 | Telegram con polling (respaldo) | canal-infra | Agente | — | Sáb 12 |
-| ORQ-01 | Orquestador de punta a punta | canal-infra | Agente | INF-04, IA-03, IA-04, LIB-03, LIB-04 | Sáb 12–Dom 13 |
+| ORQ-01 | Orquestador de punta a punta | canal-infra | Agente | IA-03, IA-04, LIB-03, LIB-04 (prueba con `tests/fakes.py`) | Sáb 12–Dom 13 |
 | INF-06 | Arranque de demo y chequeo previo | canal-infra | Agente | ORQ-01, LIB-06 | Lun 14 |
-| IA-01 | Cliente de LLM: salida estructurada y herramientas | agentes-ia | Agente | Decisión de modelo | Vie 11 |
+| IA-01 | Cliente de LLM: salida estructurada y herramientas | agentes-ia | Agente | — (proveedor por `.env`) | Vie 11 |
 | IA-02 | Transcripción con Groq y respaldo local | agentes-ia | Agente | — | Vie 11 |
 | IA-05 | 20 casos de prueba con notas reales | agentes-ia | Ambos | Entrevistas | Vie 11–Sáb 12 |
 | IA-03 | Recepcionista: alta y clasificación | agentes-ia | Agente | IA-01, LIB-01 | Sáb 12 |
@@ -39,15 +41,44 @@ de prueba de Escucha y CI.
 | PAN-04 | Textos finales tras la prueba con usuario | panel-ux | Ambos | Prueba del lunes | Lun 14 |
 | PAN-05 | Capturas, envío a Deska, guion y video | panel-ux | Persona | PAN-03 | Lun 14–Mar 15 |
 
-## Arranque de hoy, viernes 11
+## Plan por olas
 
-- **Persona 1, canal-infra:** INF-03 y luego INF-02. Es la configuración más riesgosa: que
-  quede hoy.
-- **Persona 2, agentes-ia:** decidir el modelo, luego su agente hace IA-01 e IA-02; por la
-  tarde, entrevistas y grabaciones para IA-05.
-- **Persona 3, libreta-cobros:** su agente hace LIB-01 y LIB-02.
-- **Persona 4, panel-ux:** adaptar el panel existente a PAN-01 con eventos de ejemplo del
-  contrato; acompaña las entrevistas.
+Cada ola corre en paralelo: una tarea = un worktree (`../libreta-<ID>`, rama `feat/<ID>-<slug>`)
+= un subagente. Al terminar la ola, el `revisor` revisa cada rama, se une a `master` y la ola
+siguiente parte de ese `master`.
+
+| Ola | Tareas en paralelo (código) | Personas, en paralelo | Empieza cuando |
+| --- | --- | --- | --- |
+| 0 | Fase 0: base común en `chore/fase-0` | Llaves de AI Studio (LLM) y Groq (STT); INF-03; INF-02; grabaciones IA-05 | — |
+| 1 | IA-01, IA-02 · LIB-01 · INF-04, INF-05 · PAN-01 | Siguen INF-02 e IA-05 | Fase 0 unida |
+| 2 | IA-03, IA-04 · LIB-02, LIB-03, LIB-04 · PAN-02 | Revisar casos de IA-05 | Ola 1 unida |
+| 3 | LIB-05, LIB-07 · LIB-06 + IA-08 (libreta-cobros, misma rama) · ORQ-01 | — | Ola 2 unida |
+| 4 | IA-06, IA-07 · PAN-03 · INF-06 · primera prueba real por WhatsApp | Prueba con usuario | ORQ-01 unido e INF-02 listo |
+| 5 | Ajustes de PAN-04 | PAN-04, PAN-05 | Demo funcionando |
+
+### Archivos compartidos (para que los PR no choquen)
+
+| Archivo | Regla |
+| --- | --- |
+| `pyproject.toml` | Las dependencias de las olas 1 y 2 entran en la Fase 0. Una tarea que necesite otra lo dice en su PR. |
+| `app/main.py` | Lo tocan LIB-02, LIB-06 y ORQ-01. Dentro de una ola, el segundo en unirse rebasa sobre `master`. |
+| `app/agentes/cobrador.py` | LIB-06 e IA-08 los hace `libreta-cobros` en la misma rama; toca `app/agentes/prompts/cobrador.md` (de agentes-ia) y lo dice en el PR (regla 9). |
+| `app/textos.py` | Sólo panel-ux lo edita; quien necesite un texto nuevo lo pide en su PR. |
+| `app/ia/llm.py`, `app/ia/stt.py` | Se llaman siempre por módulo (`from app.ia import llm`) para que los fixtures de `tests/fakes.py` los reemplacen. |
+
+### Proveedor del LLM
+
+IA-01 se escribe contra una API **compatible con OpenAI** (`/chat/completions`) con `httpx`, sin SDK
+de proveedor: `LLM_BASE_URL`, `LLM_API_KEY` y `LLM_MODEL` en `.env`. Así se cambia entre opciones
+gratuitas (Groq, Gemini, Ollama local, OpenRouter) sin tocar código. Si se elige un proveedor de
+pago con SDK propio, el cambio queda dentro de `app/ia/llm.py`.
+
+**Elegido: Gemini con llave de Google AI Studio** (plan gratuito), en
+`https://generativelanguage.googleapis.com/v1beta/openai/`. Hay reportes de que la capa compatible
+con OpenAI a veces ignora `response_format` `json_schema`: IA-01 debe probarlo con el modelo elegido
+y, si falla, caer a modo JSON con el esquema en el prompt (la validación Pydantic con un reintento
+ya está en Escucha). En el plan gratuito Google usa lo enviado para mejorar sus productos: las notas
+reales de IA-05 se anonimizan (nombres y montos cambiados) antes de mandarlas al modelo.
 
 ---
 
@@ -70,6 +101,7 @@ de prueba de Escucha y CI.
 - [ ] `enviar_texto`, `enviar_botones` (máx. 3, títulos ≤ 20) y `descargar_audio` implementados
   según la documentación oficial de la Cloud API.
 - [ ] Pruebas con `httpx` simulado: verifican URL, cabeceras y cuerpo; sin llamadas reales.
+- [ ] Si `WHATSAPP_API_VERSION` está vacía, error claro en español (no armar `graph.facebook.com//…`).
 
 ### INF-05 · Telegram
 **Archivos:** `app/canales/telegram.py`, `scripts/telegram_polling.py`, pruebas.
@@ -89,9 +121,12 @@ de prueba de Escucha y CI.
 
 ### IA-01 · Cliente de LLM
 **Archivos:** `app/ia/llm.py`, `tests/test_llm.py`.
-- [ ] `extraer_json` con salida estructurada del proveedor elegido y temperatura 0.
-- [ ] `responder_con_herramientas` con bucle de herramientas y límite de vueltas.
-- [ ] Proveedor y modelo por variables de entorno; pruebas con respuestas simuladas.
+- [ ] `extraer_json` contra `/chat/completions` compatible con OpenAI, con `response_format`
+  `json_schema` (si el modelo no lo soporta, modo JSON) y temperatura 0; la validación final
+  siempre es Pydantic.
+- [ ] `responder_con_herramientas` con `tools` / `tool_calls`, bucle y límite de vueltas.
+- [ ] `LLM_BASE_URL`, `LLM_API_KEY` y `LLM_MODEL` desde `app/config.py`; un 429 (límite del plan
+  gratuito) da una excepción clara. Pruebas con `httpx` simulado, sin red.
 
 ### IA-02 · Transcripción
 **Archivos:** `app/ia/stt.py`, pruebas.

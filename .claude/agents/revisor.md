@@ -9,7 +9,7 @@ y reportas.
 
 ## Qué revisar, en este orden
 
-1. `git diff main...HEAD --stat` y el diff completo.
+1. `git diff master...HEAD --stat` y el diff completo.
 2. ¿Toca contratos (`app/contratos.py`, tablas de `app/db.py`, `docs/contratos.md`)? Si sí y el
    PR no empieza con `CONTRATO:`, es bloqueante.
 3. ¿Toca rutas fuera del frente de la tarea (tabla de `AGENTS.md`)? Repórtalo.
