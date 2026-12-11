@@ -1,0 +1,333 @@
+/* Panel del operador. Pensado para proyectarse: letra grande y tres colores con significado
+   fijo (cliente, dinero, precio de siempre). Sin recursos externos. */
+
+:root {
+  --papel: #faf7f0;
+  --papel-hoja: #fffdf8;
+  --tinta: #1f2328;
+  --tinta-suave: #5b616b;
+  --raya: #e7e0d0;
+  --borde: #ddd5c3;
+
+  --cliente: #1d4ed8;
+  --cliente-fondo: #e6edff;
+  --dinero: #047857;
+  --dinero-fondo: #dcf5ea;
+  --sugerido: #a14d00;
+  --sugerido-fondo: #fff0d1;
+  --error: #9f1d1d;
+
+  --radio: 14px;
+  --sombra: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 14px rgb(0 0 0 / 5%);
+  --letra: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --letra-numeros: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+
+  font-size: clamp(16px, 1.05vw + 6px, 24px);
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font-family: var(--letra);
+  line-height: 1.35;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Barra superior ------------------------------------------------------------------------ */
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.7rem 1.4rem;
+  border-bottom: 2px solid var(--borde);
+  background: var(--papel-hoja);
+}
+
+.marca { display: flex; flex-direction: column; }
+.marca-titulo { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.01em; }
+.marca-sub { color: var(--tinta-suave); font-size: 0.85rem; }
+
+.leyenda {
+  display: flex;
+  gap: 1.2rem;
+  list-style: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+.leyenda li { display: flex; align-items: center; gap: 0.4rem; }
+.muestra { width: 0.95rem; height: 0.95rem; border-radius: 4px; display: inline-block; }
+.muestra-cliente { background: var(--cliente); }
+.muestra-dinero { background: var(--dinero); }
+.muestra-sugerido { background: var(--sugerido-fondo); border: 2px dashed var(--sugerido); }
+
+.estado {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--tinta-suave);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  background: var(--papel);
+  white-space: nowrap;
+}
+.boton {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--tinta);
+  background: var(--papel-hoja);
+  color: var(--tinta);
+  cursor: pointer;
+}
+.boton:hover { background: var(--papel); }
+.boton[hidden] { display: none; }
+
+.estado-punto { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #b8b2a5; }
+.estado-vivo .estado-punto { background: #16a34a; box-shadow: 0 0 0 3px rgb(22 163 74 / 20%); }
+.estado-ejemplo .estado-punto { background: var(--sugerido); }
+.estado-caido .estado-punto { background: var(--error); }
+
+/* --- Columnas ------------------------------------------------------------------------------ */
+.columnas {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.9fr) minmax(22rem, 1.5fr) minmax(18rem, 1fr);
+  gap: 1rem;
+  padding: 1rem 1.4rem 1.2rem;
+}
+
+.columna {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--papel-hoja);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+.columna > h2 {
+  margin: 0;
+  padding: 0.75rem 1.1rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tinta-suave);
+  border-bottom: 1px solid var(--raya);
+}
+
+.columna > :not(h2) { flex: 1; overflow-y: auto; }
+
+.vacio {
+  color: var(--tinta-suave);
+  font-size: 0.95rem;
+  padding: 1.2rem 1.1rem;
+  margin: 0;
+}
+
+/* --- Colores con significado --------------------------------------------------------------- */
+.cliente { color: var(--cliente); font-weight: 700; }
+.dinero { color: var(--dinero); font-weight: 700; font-family: var(--letra-numeros); font-variant-numeric: tabular-nums; }
+.sugerido {
+  color: var(--sugerido);
+  background: var(--sugerido-fondo);
+  border: 1.5px dashed var(--sugerido);
+  border-radius: 6px;
+  padding: 0 0.3em;
+  font-weight: 700;
+}
+.etiqueta-sugerido {
+  display: inline-block;
+  margin-left: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sugerido);
+  vertical-align: middle;
+}
+
+/* --- Columna 1: eventos -------------------------------------------------------------------- */
+.eventos { list-style: none; margin: 0; padding: 0.3rem 0; }
+
+.evento {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0.15rem 0.6rem;
+  padding: 0.55rem 1.1rem;
+  border-bottom: 1px solid var(--raya);
+}
+.evento-hora {
+  grid-row: span 2;
+  font-size: 0.75rem;
+  color: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.15rem;
+}
+.evento-titulo { font-weight: 700; font-size: 0.95rem; }
+.evento-detalle {
+  font-size: 0.82rem;
+  color: var(--tinta-suave);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.evento-nuevo { animation: llega 1.6s ease-out; }
+.evento-error .evento-titulo,
+.evento-error .evento-detalle { color: var(--error); font-weight: 400; font-size: 0.78rem; }
+.evento-error { opacity: 0.8; }
+
+@keyframes llega {
+  from { background: #fff4cf; }
+  to { background: transparent; }
+}
+
+/* --- Columna 2: nota entendida ------------------------------------------------------------- */
+.nota { padding: 0.8rem 1.3rem 1rem; }
+.libreta .vacio { padding: 0.2rem 0; }
+
+.bloque { margin-bottom: 0.8rem; }
+.bloque-titulo {
+  margin: 0 0 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tinta-suave);
+}
+
+.escuche {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  font-style: italic;
+  border-left: 4px solid var(--raya);
+  padding: 0.1rem 0 0.1rem 0.9rem;
+}
+.escuche-meta { font-size: 0.8rem; color: var(--tinta-suave); margin-top: 0.3rem; }
+
+.encabezado-nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  margin-bottom: 0.7rem;
+}
+.encabezado-nota .cliente { font-size: 1.8rem; line-height: 1.1; }
+.intencion { font-size: 0.95rem; color: var(--tinta-suave); }
+
+.conceptos { width: 100%; border-collapse: collapse; font-size: 1.15rem; }
+.conceptos td { padding: 0.35rem 0.3rem; border-bottom: 1px dashed var(--raya); vertical-align: baseline; }
+.conceptos .c-cantidad { width: 3.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.conceptos .c-precio { text-align: right; white-space: nowrap; }
+.sin-precio { color: var(--tinta-suave); font-style: italic; font-size: 0.95rem; }
+
+.cuenta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 3px double var(--tinta);
+  margin-top: 0.2rem;
+  padding-top: 0.4rem;
+}
+.cuenta-etiqueta { font-size: 1.05rem; font-weight: 700; }
+.cuenta .dinero { font-size: 2rem; line-height: 1; }
+
+.dato { font-size: 1.05rem; margin: 0.45rem 0 0; }
+.dato strong { font-weight: 700; }
+.fecha { color: var(--tinta); font-weight: 700; text-decoration: underline; text-decoration-color: var(--raya); text-underline-offset: 0.2em; }
+
+.aviso-diferencia {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--sugerido-fondo);
+  color: var(--sugerido);
+  font-size: 0.95rem;
+}
+
+.dudas { margin: 0.3rem 0 0; padding-left: 1.2rem; color: var(--sugerido); }
+
+.sello {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.sello-borrador { background: var(--sugerido-fondo); color: var(--sugerido); border: 1.5px dashed var(--sugerido); }
+.sello-guardado { background: var(--dinero-fondo); color: var(--dinero); }
+
+.respuesta {
+  margin: 0;
+  font-size: 1.2rem;
+  background: var(--dinero-fondo);
+  border-radius: 12px;
+  padding: 0.7rem 0.9rem;
+  white-space: pre-line;
+}
+
+/* --- Columna 3: libreta -------------------------------------------------------------------- */
+.libreta { padding: 0.4rem 0 1rem; }
+.libreta .bloque { padding: 0 1.1rem; margin: 0.8rem 0 1.2rem; }
+
+.saldos { list-style: none; margin: 0; padding: 0; }
+.saldo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  /* renglones de libreta */
+  border-bottom: 1px solid #c9d8f0;
+  font-size: 1.25rem;
+}
+.saldo .dinero { font-size: 1.45rem; }
+.saldo-reciente { animation: llega 2.2s ease-out; }
+
+.pendientes, .recordatorios { list-style: none; margin: 0; padding: 0; }
+.pendiente, .recordatorio {
+  padding: 0.55rem 0.7rem;
+  margin-bottom: 0.5rem;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+.pendiente { border: 1.5px dashed var(--sugerido); background: #fffaf0; }
+.recordatorio { border: 1px solid var(--borde); background: var(--papel); }
+.renglon { display: flex; justify-content: space-between; gap: 0.8rem; align-items: baseline; }
+.sub { font-size: 0.82rem; color: var(--tinta-suave); }
+
+.mensaje-listo {
+  margin: 0.45rem 0 0;
+  padding: 0.5rem 0.7rem;
+  background: #e8f7ee;
+  border-radius: 10px 10px 10px 2px;
+  font-size: 0.92rem;
+  white-space: pre-line;
+}
+
+.aviso-noscript { padding: 2rem; font-size: 1.2rem; }
+
+/* Pantallas angostas: una columna debajo de otra. */
+@media (max-width: 900px) {
+  .columnas { grid-template-columns: 1fr; }
+  .leyenda { display: none; }
+}
