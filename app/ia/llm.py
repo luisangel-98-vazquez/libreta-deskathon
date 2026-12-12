@@ -321,9 +321,12 @@ async def _ejecutar(
         inspect.signature(funcion).bind(**argumentos)
     except TypeError as e:
         return {"error": f"Argumentos inválidos: {e}"}
-    resultado = funcion(**argumentos)
-    if inspect.isawaitable(resultado):
-        resultado = await resultado
+    try:
+        resultado = funcion(**argumentos)
+        if inspect.isawaitable(resultado):
+            resultado = await resultado
+    except ValueError as e:  # p. ej. nombre vacío: el modelo puede reintentar o preguntar
+        return {"error": f"La herramienta no pudo con esos argumentos: {type(e).__name__}."}
     return resultado
 
 

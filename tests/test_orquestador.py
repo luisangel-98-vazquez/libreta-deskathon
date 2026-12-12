@@ -479,6 +479,29 @@ def test_corregir_un_movimiento_anulado(s, canal_falso, llm_falso):
     assert _errores(s)[-1] == {"paso": "correccion", "detalle": "MovimientoYaAnulado"}
 
 
+def test_corregir_por_voz_no_anula_lo_guardado(s, canal_falso, llm_falso):
+    negocio = _preparar_pepe(s)
+    guardado = _anotar_nota_pepe(s, canal_falso, llm_falso)
+    movimientos.aprobar(s, guardado.id, negocio.id)
+    llm_falso.json_respuestas.append(_clasificacion(Intencion.corregir))
+    _correr(s, canal_falso, _mensaje("no, eran tres"))
+    s.refresh(guardado)
+    assert guardado.estado == EstadoMovimiento.aprobado
+    assert canal_falso.ultimo.texto == textos.NOTA_NO_VIGENTE
+    assert _errores(s)[-1] == {"paso": "correccion", "detalle": "MovimientoNoEncontrado"}
+
+
+def test_boton_corregir_sobre_lo_guardado_no_lo_anula(s, canal_falso, llm_falso):
+    negocio = _preparar_pepe(s)
+    guardado = _anotar_nota_pepe(s, canal_falso, llm_falso)
+    movimientos.aprobar(s, guardado.id, negocio.id)
+    _correr(s, canal_falso, _boton(f"corregir:{guardado.id}"))
+    s.refresh(guardado)
+    assert guardado.estado == EstadoMovimiento.aprobado
+    assert canal_falso.ultimo.texto == textos.NOTA_NO_VIGENTE
+    assert _errores(s)[-1] == {"paso": "correccion", "detalle": "MovimientoYaGuardado"}
+
+
 def test_abono_guardado_muestra_lo_que_queda(s, canal_falso, llm_falso):
     negocio = _preparar_pepe(s)
     cargo = _anotar_nota_pepe(s, canal_falso, llm_falso)

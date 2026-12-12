@@ -88,7 +88,18 @@ _INTENCION_POR_TIPO = {
 
 # Excepciones que se contestan con una pregunta y dejan la nota pendiente.
 _PREGUNTAS = (contador.PrecioFaltante, ClienteAmbiguo, ClienteFaltante, MontoFaltante)
-_NOTA_NO_VIGENTE = (MovimientoNoEncontrado, MovimientoNoAprobable, MovimientoYaAnulado)
+
+
+class MovimientoYaGuardado(ValueError):
+    """Sólo se corrigen borradores: lo aprobado no se anula sin que el dueño pulse Guardar."""
+
+
+_NOTA_NO_VIGENTE = (
+    MovimientoNoEncontrado,
+    MovimientoNoAprobable,
+    MovimientoYaAnulado,
+    MovimientoYaGuardado,
+)
 _ERRORES_DE_CANAL = (WhatsAppError, TelegramError)
 
 
@@ -320,6 +331,7 @@ async def _anotar(t: _Turno, texto: str, corrige_id: int | None) -> None:
     if corrige_id is None:
         movimiento = movimientos.crear_borrador(t.s, t.negocio_id, completada)
     else:
+        _borrador_a_corregir(t, corrige_id)  # pudo guardarse mientras la nota esperaba
         movimiento = movimientos.corregir(t.s, corrige_id, t.negocio_id, completada)
     _olvidar_pendiente(t)
     if t.audio is not None:
@@ -366,9 +378,7 @@ async def _guardar(t: _Turno, movimiento_id: int) -> None:
 async def _pedir_correccion(t: _Turno, movimiento_id: int) -> None:
     """Botón Corregir: la siguiente nota del dueño corrige este movimiento."""
     t.paso = "correccion"
-    anterior = _movimiento_del_negocio(t, movimiento_id)
-    if anterior.estado == EstadoMovimiento.anulado:
-        raise MovimientoYaAnulado(f"El movimiento {movimiento_id} ya está anulado")
+    anterior = _borrador_a_corregir(t, movimiento_id)
     _guardar_pendiente(t, _texto_original(anterior), anterior.id)
     await _responder(t, textos.PEDIR_CORRECCION)
 
@@ -499,18 +509,28 @@ def _movimiento_del_negocio(t: _Turno, movimiento_id: int) -> Movimiento:
     return movimiento
 
 
+def _borrador_a_corregir(t: _Turno, movimiento_id: int) -> Movimiento:
+    """El movimiento a corregir, sólo si sigue en borrador (lo aprobado no se anula solo)."""
+    movimiento = _movimiento_del_negocio(t, movimiento_id)
+    if movimiento.estado == EstadoMovimiento.anulado:
+        raise MovimientoYaAnulado(f"El movimiento {movimiento_id} ya está anulado")
+    if movimiento.estado != EstadoMovimiento.borrador:
+        raise MovimientoYaGuardado(f"El movimiento {movimiento_id} ya está guardado")
+    return movimiento
+
+
 def _ultimo_vigente(t: _Turno) -> Movimiento:
-    """El movimiento más reciente que no está anulado: al que se refiere "no, eran tres"."""
+    """El borrador más reciente: al que se refiere "no, eran tres" (IA-07: el último borrador)."""
     movimiento = t.s.exec(
         select(Movimiento)
         .where(
             Movimiento.negocio_id == t.negocio_id,
-            Movimiento.estado != EstadoMovimiento.anulado,
+            Movimiento.estado == EstadoMovimiento.borrador,
         )
         .order_by(Movimiento.id.desc())
     ).first()
     if movimiento is None:
-        raise MovimientoNoEncontrado("No hay movimientos para corregir")
+        raise MovimientoNoEncontrado("No hay borradores para corregir")
     return movimiento
 
 

@@ -330,6 +330,22 @@ def test_herramienta_desconocida_vuelve_como_error_al_modelo(configurar):
     assert "error" in json.loads(servidor.cuerpo(1)["messages"][3]["content"])
 
 
+def test_herramienta_que_falla_vuelve_como_error_al_modelo(configurar):
+    def saldo_cliente(nombre: str) -> dict:
+        """Saldo de un cliente."""
+        raise ValueError("nombre vacío")
+
+    servidor = configurar(
+        httpx.Response(200, json=_respuesta_herramienta("saldo_cliente", {"nombre": ""})),
+        httpx.Response(200, json=_respuesta_texto("¿De quién me preguntas?")),
+    )
+
+    texto = asyncio.run(llm.responder_con_herramientas("s", "u", {"saldo_cliente": saldo_cliente}))
+
+    assert texto == "¿De quién me preguntas?"
+    assert "error" in json.loads(servidor.cuerpo(1)["messages"][3]["content"])
+
+
 def test_limite_de_vueltas_lanza_error_claro(configurar):
     servidor = configurar(
         *[
