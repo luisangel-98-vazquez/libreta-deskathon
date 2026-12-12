@@ -106,7 +106,7 @@ def test_don_pepe_debe_50_aprobados_del_sabado(s: Session):
 
     assert _saldo(s, pepe.id) == 5000
     assert contador.formato_pesos(_saldo(s, pepe.id)) == "$50"
-    assert _saldo(s, _cliente(s, "Doña Rosa").id) == 26000  # guion: abona $100 y queda en $160
+    assert _saldo(s, _cliente(s, "Rosa").id) == 26000  # guion: abona $100 y queda en $160
     assert _saldo(s, _cliente(s, "Juanita").id) == 0
 
     # creado_en se guarda en UTC; en hora local cae en el sábado anterior al martes.
@@ -173,8 +173,8 @@ def test_reiniciar_es_idempotente_y_borra_todo(s: Session):
 
 
 def test_telefono_demo_lee_la_variable(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("DEMO_TELEFONO", " 5215512345678 ")
-    assert demo.telefono_demo() == demo.TelefonoDemo("5215512345678", de_relleno=False)
+    monkeypatch.setenv("DEMO_TELEFONO", " 5215550001234 ")
+    assert demo.telefono_demo() == demo.TelefonoDemo("5215550001234", de_relleno=False)
     monkeypatch.setenv("DEMO_TELEFONO", "  ")
     assert demo.telefono_demo() == demo.TelefonoDemo("demo", de_relleno=True)
     monkeypatch.delenv("DEMO_TELEFONO")
@@ -205,7 +205,7 @@ def test_reiniciar_sin_habilitar_no_borra_nada(monkeypatch: pytest.MonkeyPatch, 
 
 def test_reiniciar_por_api(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DEMO_HABILITADA", "1")
-    monkeypatch.setenv("DEMO_TELEFONO", "5215512345678")
+    monkeypatch.setenv("DEMO_TELEFONO", "5215550001234")
     with TestClient(app) as cliente:
         r = cliente.post("/api/demo/reiniciar")
         assert r.status_code == 200
@@ -216,7 +216,7 @@ def test_reiniciar_por_api(monkeypatch: pytest.MonkeyPatch):
             foto = _foto(s)
             [negocio] = s.exec(select(Negocio)).all()
             assert cuerpo["negocio_id"] == negocio.id
-            assert negocio.telefono == "5215512345678"
+            assert negocio.telefono == "5215550001234"
             assert _saldo(s, _cliente(s, "Don Pepe").id) == 5000
             assert s.exec(select(Evento)).all() == []
             s.add(Evento(tipo="respuesta", datos_json={"texto": "algo de la demo"}))

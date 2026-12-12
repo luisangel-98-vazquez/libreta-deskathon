@@ -1,7 +1,7 @@
 """Datos de la demo y reinicio (LIB-02).
 
 Siembra "Tienda de Doña Lupe": catálogo de tiendita, tres clientes y fiados APROBADOS del
-sábado anterior a hoy: Don Pepe por $50 y Doña Rosa por $260. Así, en la demo, "Don Pepe se
+sábado anterior a hoy: Don Pepe por $50 y Rosa por $260. Así, en la demo, "Don Pepe se
 llevó dos Coca de 600 y un pan de ocho" deja su saldo en $94 (la Coca sale del catálogo con
 `precio_sugerido`) y el abono de $100 de Rosa la deja en $160, como en `panel/demo-eventos.json`.
 
@@ -44,7 +44,7 @@ CATALOGO: tuple[tuple[str, int], ...] = (
     ("Sabritas", 20_00),
     ("Leche 1 L", 30_00),
     ("Huevo 1 kg", 48_00),
-    ("Tortillas 1 kg", 24_00),
+    ("Tortilla 1 kg", 24_00),
     ("Jugo Boing 500 ml", 17_00),
     ("Agua 1.5 L", 16_00),
 )
@@ -52,27 +52,27 @@ CATALOGO: tuple[tuple[str, int], ...] = (
 # (nombre, referencia). Don Pepe es el de la demo; los otros dan contexto a las consultas.
 CLIENTES: tuple[tuple[str, str | None], ...] = (
     ("Don Pepe", None),
-    ("Doña Rosa", None),
+    ("Rosa", None),
     ("Juanita", "la de la casa azul"),
 )
 
 # Fiados aprobados del sábado: cliente -> (conceptos (descripción, cantidad), texto dicho).
 # Totales (los suma contador.py): Don Pepe $30 + $20 = $50.
-# Doña Rosa $96 + $72 + $60 + $32 = $260.
+# Rosa $96 + $72 + $60 + $32 = $260.
 FIADO_DON_PEPE: tuple[tuple[str, int], ...] = (("Leche 1 L", 1), ("Sabritas", 1))
 TEXTO_FIADO_DON_PEPE = "Don Pepe se llevó una leche de treinta y unas Sabritas de veinte"
 FIADO_DONA_ROSA: tuple[tuple[str, int], ...] = (
     ("Huevo 1 kg", 2),
-    ("Tortillas 1 kg", 3),
+    ("Tortilla 1 kg", 3),
     ("Leche 1 L", 2),
     ("Agua 1.5 L", 2),
 )
 TEXTO_FIADO_DONA_ROSA = (
-    "Doña Rosa se llevó dos kilos de huevo, tres de tortillas, dos leches y dos aguas grandes"
+    "Rosa se llevó dos kilos de huevo, tres de tortillas, dos leches y dos aguas grandes"
 )
 FIADOS: dict[str, tuple[tuple[tuple[str, int], ...], str]] = {
     "Don Pepe": (FIADO_DON_PEPE, TEXTO_FIADO_DON_PEPE),
-    "Doña Rosa": (FIADO_DONA_ROSA, TEXTO_FIADO_DONA_ROSA),
+    "Rosa": (FIADO_DONA_ROSA, TEXTO_FIADO_DONA_ROSA),
 }
 HORA_FIADO = time(18, 30)  # hora local del sábado
 
