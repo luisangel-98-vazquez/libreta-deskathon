@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <!-- Sólo habla consigo mismo y con localhost. Si agregas un host a HOSTS_PERMITIDOS en
+       panel.js, agrégalo también aquí en connect-src (https://<host>). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Libreta por voz · Panel</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="estilos.css">
@@ -23,8 +26,19 @@
     <div id="estado" class="estado estado-esperando" role="status" aria-live="polite">
       <span class="estado-punto"></span><span id="estado-texto">Conectando…</span>
     </div>
-    <button id="repetir" class="boton" type="button" hidden>Ver de nuevo</button>
   </header>
+
+  <nav id="demo" class="demo" aria-label="Guion de la demo" hidden>
+    <ol id="demo-pasos" class="demo-pasos"></ol>
+    <p id="demo-guion" class="demo-guion" aria-live="polite"></p>
+    <div class="demo-controles">
+      <button id="demo-anterior" class="boton" type="button">Anterior</button>
+      <button id="demo-siguiente" class="boton boton-principal" type="button">Siguiente</button>
+      <button id="demo-auto" class="boton" type="button" aria-pressed="false">Automático</button>
+      <button id="demo-inicio" class="boton" type="button">Desde el inicio</button>
+    </div>
+    <p class="demo-ayuda">Espacio o → avanza · ← regresa · A automático</p>
+  </nav>
 
   <main class="columnas">
     <section class="columna columna-eventos" aria-labelledby="t-eventos">

@@ -1,0 +1,252 @@
+{
+  "descripcion": "Guion de la demo: Tienda de Doña Lupe, martes 15 de diciembre de 2026. Antes de empezar, Don Pepe debía $50 del sábado 12 y Rosa $260. Cada evento cumple EventoPublico (docs/contratos.md, sección 5).",
+  "pasos": [
+    {
+      "paso": "a",
+      "titulo": "Don Pepe fía",
+      "guion": "Doña Lupe manda un audio: Don Pepe se lleva 2 Coca de 600 y un pan de $8, paga el viernes.",
+      "eventos": [
+        {
+          "id": 1,
+          "negocio_id": 1,
+          "tipo": "mensaje_recibido",
+          "datos": {"canal": "whatsapp", "tipo": "audio", "texto": null},
+          "creado_en": "2026-12-15T17:02:05Z"
+        },
+        {
+          "id": 2,
+          "negocio_id": 1,
+          "tipo": "transcripcion",
+          "datos": {
+            "texto": "Don Pepe se llevó dos Coca de 600 y un pan de ocho, me paga el viernes",
+            "duracion_s": 6.4
+          },
+          "creado_en": "2026-12-15T17:02:07Z"
+        },
+        {
+          "id": 3,
+          "negocio_id": 1,
+          "tipo": "intencion",
+          "datos": {"intencion": "registrar_cargo"},
+          "creado_en": "2026-12-15T17:02:08Z"
+        },
+        {
+          "id": 4,
+          "negocio_id": 1,
+          "tipo": "extraccion",
+          "datos": {
+            "extraccion": {
+              "intencion": "registrar_cargo",
+              "cliente": {"nombre": "Don Pepe", "referencia": null},
+              "conceptos": [
+                {"descripcion": "Coca-Cola 600 ml", "cantidad": 2, "precio_unitario_centavos": null, "precio_sugerido": false},
+                {"descripcion": "pan", "cantidad": 1, "precio_unitario_centavos": 800, "precio_sugerido": false}
+              ],
+              "monto_mencionado_centavos": null,
+              "fecha_pago": "2026-12-18",
+              "texto_original": "Don Pepe se llevó dos Coca de 600 y un pan de ocho, me paga el viernes",
+              "dudas": []
+            }
+          },
+          "creado_en": "2026-12-15T17:02:10Z"
+        },
+        {
+          "id": 5,
+          "negocio_id": 1,
+          "tipo": "completado_con_historial",
+          "datos": {
+            "sugeridos": [{"descripcion": "Coca-Cola 600 ml", "precio_centavos": 1800, "precio": "$18"}]
+          },
+          "creado_en": "2026-12-15T17:02:10Z"
+        },
+        {
+          "id": 6,
+          "negocio_id": 1,
+          "tipo": "calculo",
+          "datos": {"total_centavos": 4400, "total": "$44", "diferencia_centavos": null},
+          "creado_en": "2026-12-15T17:02:11Z"
+        },
+        {
+          "id": 7,
+          "negocio_id": 1,
+          "tipo": "borrador",
+          "datos": {
+            "movimiento_id": 12,
+            "cliente": "Don Pepe",
+            "tipo": "cargo",
+            "total": "$44",
+            "fecha_pago": "2026-12-18"
+          },
+          "creado_en": "2026-12-15T17:02:11Z"
+        }
+      ]
+    },
+    {
+      "paso": "b",
+      "titulo": "Lo guarda",
+      "guion": "Doña Lupe toca Guardar: Don Pepe ya debe $94 ($50 de antes + $44) y le aviso el viernes.",
+      "eventos": [
+        {
+          "id": 8,
+          "negocio_id": 1,
+          "tipo": "mensaje_recibido",
+          "datos": {"canal": "whatsapp", "tipo": "boton", "texto": "Guardar"},
+          "creado_en": "2026-12-15T17:02:19Z"
+        },
+        {
+          "id": 9,
+          "negocio_id": 1,
+          "tipo": "aprobacion",
+          "datos": {"movimiento_id": 12, "cliente": "Don Pepe", "saldo_centavos": 9400, "saldo": "$94"},
+          "creado_en": "2026-12-15T17:02:19Z"
+        },
+        {
+          "id": 10,
+          "negocio_id": 1,
+          "tipo": "recordatorio_programado",
+          "datos": {"cliente": "Don Pepe", "fecha": "2026-12-18"},
+          "creado_en": "2026-12-15T17:02:19Z"
+        },
+        {
+          "id": 11,
+          "negocio_id": 1,
+          "tipo": "respuesta",
+          "datos": {"texto": "Listo. Don Pepe te debe $94 en total."},
+          "creado_en": "2026-12-15T17:02:20Z"
+        }
+      ]
+    },
+    {
+      "paso": "c",
+      "titulo": "Pregunta un saldo",
+      "guion": "Doña Lupe pregunta: ¿Cuánto me debe Don Pepe?",
+      "eventos": [
+        {
+          "id": 12,
+          "negocio_id": 1,
+          "tipo": "mensaje_recibido",
+          "datos": {"canal": "whatsapp", "tipo": "texto", "texto": "¿Cuánto me debe Don Pepe?"},
+          "creado_en": "2026-12-15T17:03:02Z"
+        },
+        {
+          "id": 13,
+          "negocio_id": 1,
+          "tipo": "intencion",
+          "datos": {"intencion": "consultar"},
+          "creado_en": "2026-12-15T17:03:03Z"
+        },
+        {
+          "id": 14,
+          "negocio_id": 1,
+          "tipo": "consulta",
+          "datos": {"pregunta": "¿Cuánto me debe Don Pepe?", "herramientas": ["saldo_cliente"]},
+          "creado_en": "2026-12-15T17:03:04Z"
+        },
+        {
+          "id": 15,
+          "negocio_id": 1,
+          "tipo": "respuesta",
+          "datos": {"texto": "Don Pepe te debe $94: $44 de hoy y $50 del sábado pasado."},
+          "creado_en": "2026-12-15T17:03:05Z"
+        }
+      ]
+    },
+    {
+      "paso": "d",
+      "titulo": "Rosa abona $100",
+      "guion": "Otro audio: Rosa le deja $100 de abono. Doña Lupe lo guarda y a Rosa le quedan $160.",
+      "eventos": [
+        {
+          "id": 16,
+          "negocio_id": 1,
+          "tipo": "mensaje_recibido",
+          "datos": {"canal": "whatsapp", "tipo": "audio", "texto": null},
+          "creado_en": "2026-12-15T17:04:11Z"
+        },
+        {
+          "id": 17,
+          "negocio_id": 1,
+          "tipo": "transcripcion",
+          "datos": {"texto": "Rosa me dejó cien pesos de abono", "duracion_s": 3.2},
+          "creado_en": "2026-12-15T17:04:13Z"
+        },
+        {
+          "id": 18,
+          "negocio_id": 1,
+          "tipo": "intencion",
+          "datos": {"intencion": "registrar_abono"},
+          "creado_en": "2026-12-15T17:04:14Z"
+        },
+        {
+          "id": 19,
+          "negocio_id": 1,
+          "tipo": "extraccion",
+          "datos": {
+            "extraccion": {
+              "intencion": "registrar_abono",
+              "cliente": {"nombre": "Rosa", "referencia": null},
+              "conceptos": [],
+              "monto_mencionado_centavos": 10000,
+              "fecha_pago": null,
+              "texto_original": "Rosa me dejó cien pesos de abono",
+              "dudas": []
+            }
+          },
+          "creado_en": "2026-12-15T17:04:15Z"
+        },
+        {
+          "id": 20,
+          "negocio_id": 1,
+          "tipo": "borrador",
+          "datos": {
+            "movimiento_id": 13,
+            "cliente": "Rosa",
+            "tipo": "abono",
+            "total": "$100",
+            "fecha_pago": null
+          },
+          "creado_en": "2026-12-15T17:04:15Z"
+        },
+        {
+          "id": 21,
+          "negocio_id": 1,
+          "tipo": "mensaje_recibido",
+          "datos": {"canal": "whatsapp", "tipo": "boton", "texto": "Guardar"},
+          "creado_en": "2026-12-15T17:04:22Z"
+        },
+        {
+          "id": 22,
+          "negocio_id": 1,
+          "tipo": "aprobacion",
+          "datos": {"movimiento_id": 13, "cliente": "Rosa", "saldo_centavos": 16000, "saldo": "$160"},
+          "creado_en": "2026-12-15T17:04:22Z"
+        },
+        {
+          "id": 23,
+          "negocio_id": 1,
+          "tipo": "respuesta",
+          "datos": {"texto": "Anotado: Rosa te dio $100. Le quedan $160."},
+          "creado_en": "2026-12-15T17:04:23Z"
+        }
+      ]
+    },
+    {
+      "paso": "e",
+      "titulo": "Llega el viernes",
+      "guion": "Simular viernes: le dejo a Doña Lupe el mensaje listo para reenviarle a Don Pepe.",
+      "eventos": [
+        {
+          "id": 24,
+          "negocio_id": 1,
+          "tipo": "recordatorio_enviado",
+          "datos": {
+            "cliente": "Don Pepe",
+            "saldo": "$94",
+            "mensaje_para_cliente": "Buen día, Don Pepe. Le recuerdo que quedaron pendientes $94 en la tienda de Doña Lupe. ¡Muchas gracias!"
+          },
+          "creado_en": "2026-12-15T17:05:40Z"
+        }
+      ]
+    }
+  ]
+}
