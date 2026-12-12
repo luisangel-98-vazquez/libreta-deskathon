@@ -24,8 +24,10 @@ from app.libreta.movimientos import (
     MontoFaltante,
     MovimientoNoAprobable,
     MovimientoNoEncontrado,
+    MovimientoYaAnulado,
     aprobar,
     calcular_total,
+    corregir,
     crear_borrador,
     datos_calculo,
     saldo_de_cliente,
@@ -438,3 +440,77 @@ def test_demo_dos_coca_sugeridas_y_pan_dicho(s, negocio):
         "saldo": "$94",
     }
     assert _eventos(s)[-1].datos_json == {"cliente": "Don Pepe", "fecha": "2026-12-18"}
+
+
+# --- corregir --------------------------------------------------------------------------------
+def test_corregir_anula_y_crea_borrador_nuevo(s, negocio):
+    viejo = aprobar(s, crear_borrador(s, negocio, _cargo(_pan(800, 2))).id, negocio)
+    nuevo = corregir(s, viejo.id, negocio, _cargo(_pan(800, 3)))
+    assert nuevo.id != viejo.id
+    assert nuevo.estado == EstadoMovimiento.borrador
+    assert nuevo.total_centavos == 2400
+    assert nuevo.cliente_id == viejo.cliente_id
+    assert s.get(Movimiento, viejo.id).estado == EstadoMovimiento.anulado
+    # ni el anulado ni el borrador cuentan
+    assert saldo_de_cliente(s, negocio, viejo.cliente_id) == 0
+    aprobar(s, nuevo.id, negocio)
+    assert saldo_de_cliente(s, negocio, viejo.cliente_id) == 2400
+
+
+def test_corregir_registra_evento_borrador_con_referencia(s, negocio):
+    viejo = crear_borrador(s, negocio, _cargo(_pan()))
+    nuevo = corregir(s, viejo.id, negocio, _cargo(_pan(900)))
+    ultimo = _eventos(s, "borrador")[-1].datos_json
+    assert ultimo["movimiento_id"] == nuevo.id
+    assert ultimo["corrige_movimiento_id"] == viejo.id
+    assert ultimo["total"] == contador.formato_pesos(900)
+
+
+def test_corregir_sin_cliente_conserva_el_original(s, negocio):
+    viejo = crear_borrador(s, negocio, _cargo(_pan()))
+    nuevo = corregir(s, viejo.id, negocio, _cargo(_pan(900), nombre=None))
+    assert nuevo.cliente_id == viejo.cliente_id
+
+
+def test_corregir_cargo_a_abono(s, negocio):
+    viejo = aprobar(s, crear_borrador(s, negocio, _cargo(_pan(5000))).id, negocio)
+    nuevo = corregir(s, viejo.id, negocio, _abono(5000))
+    assert nuevo.tipo == TipoMovimiento.abono
+
+
+def test_corregir_inexistente_u_otro_negocio(s, negocio):
+    with pytest.raises(MovimientoNoEncontrado):
+        corregir(s, 999, negocio, _cargo(_pan()))
+    otro = _negocio(s, "5215550000002")
+    ajeno = crear_borrador(s, otro, _cargo(_pan()))
+    with pytest.raises(MovimientoNoEncontrado):
+        corregir(s, ajeno.id, negocio, _cargo(_pan()))
+    assert s.get(Movimiento, ajeno.id).estado == EstadoMovimiento.borrador
+
+
+def test_corregir_ya_anulado(s, negocio):
+    viejo = crear_borrador(s, negocio, _cargo(_pan()))
+    corregir(s, viejo.id, negocio, _cargo(_pan(900)))
+    with pytest.raises(MovimientoYaAnulado):
+        corregir(s, viejo.id, negocio, _cargo(_pan(1000)))
+    assert _cuantos(s, Movimiento) == 2
+
+
+def test_corregir_con_error_no_toca_el_anterior(s, negocio):
+    viejo = crear_borrador(s, negocio, _cargo(_pan()))
+    with pytest.raises(MontoFaltante):
+        corregir(s, viejo.id, negocio, _abono(None))
+    _cliente(s, negocio, "Pepe Lopez")  # "Don Pepe" y "Pepe Lopez" -> ambiguo
+    with pytest.raises(ClienteAmbiguo):
+        corregir(s, viejo.id, negocio, _cargo(_pan(), nombre="Pepe"))
+    assert s.get(Movimiento, viejo.id).estado == EstadoMovimiento.borrador
+    assert _cuantos(s, Movimiento) == 1
+
+
+def test_abono_mayor_al_saldo_queda_a_favor_y_corregirlo_lo_recalcula(s, negocio):
+    cargo = aprobar(s, crear_borrador(s, negocio, _cargo(_pan(5000))).id, negocio)
+    abono = aprobar(s, crear_borrador(s, negocio, _abono(7000)).id, negocio)
+    assert abono.total_centavos == 7000
+    assert saldo_de_cliente(s, negocio, cargo.cliente_id) == -2000
+    corregir(s, abono.id, negocio, _abono(3000))
+    assert saldo_de_cliente(s, negocio, cargo.cliente_id) == 5000  # el abono anulado no cuenta

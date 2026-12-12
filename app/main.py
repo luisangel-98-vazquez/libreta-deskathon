@@ -9,14 +9,17 @@ import functools
 import json
 import logging
 from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from app import eventos, orquestador
+from app.agentes import cobrador
 from app.canales.whatsapp import firma_valida, parsear_webhook
 from app.config import config
 from app.contratos import EventoPublico, MensajeEntrante, TipoEvento
@@ -113,10 +116,26 @@ def api_eventos(s: SesionDB, desde: int = 0) -> list[EventoPublico]:
     return eventos.listar(s, desde=desde)
 
 
+class SimularFecha(BaseModel):
+    fecha: date | None = None
+
+
 @app.post("/api/demo/simular-fecha")
-def simular_fecha() -> dict:
-    """Mueve el reloj del Cobrador para la demo ("Simular viernes"). LIB-06."""
-    raise HTTPException(status_code=501, detail="LIB-06 pendiente")
+async def simular_fecha(s: SesionDB, cuerpo: SimularFecha | None = None) -> dict:
+    """Corre el Cobrador como si hoy fuera `fecha` ("Simular viernes"). LIB-06.
+
+    Sin `fecha`, usa el próximo viernes. Sólo con `DEMO_HABILITADA=1`; si no, 403.
+    """
+    if not demo.habilitada():
+        raise HTTPException(status_code=403, detail="simulación deshabilitada (DEMO_HABILITADA)")
+    fecha = cuerpo.fecha if cuerpo and cuerpo.fecha else _proximo_viernes(demo.hoy_local())
+    avisos = await cobrador.revisar(s, fecha)
+    return {"ok": True, "fecha": fecha.isoformat(), "avisos": avisos}
+
+
+def _proximo_viernes(hoy: date) -> date:
+    """El viernes de esta semana, o el siguiente si hoy ya es viernes o pasó."""
+    return hoy + timedelta(days=(4 - hoy.weekday()) % 7 or 7)
 
 
 @app.post("/api/demo/reiniciar")

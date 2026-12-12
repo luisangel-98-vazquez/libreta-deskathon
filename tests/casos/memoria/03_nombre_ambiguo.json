@@ -1,0 +1,30 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "pregunta": "¿Cuánto me debe Pepe?",
+  "movimientos": [
+    {
+      "cliente": "Pepe Ruiz",
+      "tipo": "cargo",
+      "centavos": 1000,
+      "dia": 1
+    },
+    {
+      "cliente": "Pepe López",
+      "tipo": "cargo",
+      "centavos": 2000,
+      "dia": 1
+    }
+  ],
+  "herramienta": "saldo_cliente",
+  "argumentos": {
+    "nombre": "Pepe"
+  },
+  "respuesta_modelo": "¿Cuál Pepe: Pepe Ruiz o Pepe López?",
+  "debe_contener": [
+    "Pepe Ruiz",
+    "Pepe López"
+  ],
+  "no_debe_contener": [
+    "$"
+  ]
+}

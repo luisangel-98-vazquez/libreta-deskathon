@@ -137,6 +137,47 @@ def _crear(s: Session, negocio_id: int, nombre: str, referencia: str | None) -> 
     return Resultado(cliente=cliente, es_nuevo=True)
 
 
+def _normalizar_datos(nombre: str | None, referencia: str | None) -> tuple[str, str | None]:
+    """Limpia nombre y referencia; lanza `ValueError` si no queda ninguno."""
+    nombre = _limpiar(nombre)
+    referencia = _limpiar(referencia) or None
+    if not normalizar(nombre):
+        nombre = ""
+    if referencia and not normalizar(referencia):
+        referencia = None
+    if not nombre and not referencia:
+        raise ValueError("LIB-01: se necesita el nombre o la referencia del cliente")
+    return nombre, referencia
+
+
+def _encontrar(s: Session, negocio_id: int, nombre: str, referencia: str | None) -> list[Cliente]:
+    clientes = list(s.exec(select(Cliente).where(Cliente.negocio_id == negocio_id)).all())
+    if nombre:
+        encontrados = _buscar(nombre, clientes, lambda c: [c.nombre])
+        if len(encontrados) > 1 and referencia:
+            por_referencia = _parecidos(referencia, encontrados, lambda c: [c.referencia or ""])
+            if len(por_referencia) == 1:
+                encontrados = por_referencia
+        return encontrados
+    return _buscar(referencia, clientes, lambda c: [c.referencia or "", c.nombre])
+
+
+def buscar(
+    s: Session, negocio_id: int, nombre: str | None, referencia: str | None = None
+) -> Resultado:
+    """Como `buscar_o_crear` pero NUNCA crea ni escribe nada (para consultas de lectura).
+
+    - Uno: `Resultado(cliente=...)`. Varios parecidos: `Resultado(ambiguos=[nombres])`.
+    - Ninguno: `Resultado()` (sin cliente ni ambiguos).
+    Lanza `ValueError` si no hay nombre ni referencia.
+    """
+    nombre, referencia = _normalizar_datos(nombre, referencia)
+    encontrados = _encontrar(s, negocio_id, nombre, referencia)
+    if len(encontrados) == 1:
+        return Resultado(cliente=encontrados[0])
+    return Resultado(ambiguos=[c.nombre for c in encontrados] or None)
+
+
 def buscar_o_crear(
     s: Session, negocio_id: int, nombre: str | None, referencia: str | None = None
 ) -> Resultado:
@@ -148,26 +189,8 @@ def buscar_o_crear(
 
     Lanza `ValueError` si no hay nombre ni referencia (no se crea un cliente vacío).
     """
-    nombre = _limpiar(nombre)
-    referencia = _limpiar(referencia) or None
-    if not normalizar(nombre):
-        nombre = ""
-    if referencia and not normalizar(referencia):
-        referencia = None
-    if not nombre and not referencia:
-        raise ValueError("LIB-01: se necesita el nombre o la referencia del cliente")
-
-    clientes = list(s.exec(select(Cliente).where(Cliente.negocio_id == negocio_id)).all())
-
-    if nombre:
-        encontrados = _buscar(nombre, clientes, lambda c: [c.nombre])
-        if len(encontrados) > 1 and referencia:
-            por_referencia = _parecidos(referencia, encontrados, lambda c: [c.referencia or ""])
-            if len(por_referencia) == 1:
-                encontrados = por_referencia
-    else:
-        encontrados = _buscar(referencia, clientes, lambda c: [c.referencia or "", c.nombre])
-
+    nombre, referencia = _normalizar_datos(nombre, referencia)
+    encontrados = _encontrar(s, negocio_id, nombre, referencia)
     if len(encontrados) == 1:
         return Resultado(cliente=encontrados[0])
     if encontrados:

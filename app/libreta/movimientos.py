@@ -21,6 +21,7 @@ Errores (todos antes de escribir nada en la base):
 - `IntencionNoRegistrable`: la intención no es cargo ni abono.
 - `MovimientoNoEncontrado`: no existe o es de otro negocio.
 - `MovimientoNoAprobable`: está anulado.
+- `MovimientoYaAnulado`: `corregir` sobre un movimiento ya anulado.
 """
 
 from __future__ import annotations
@@ -68,6 +69,10 @@ class MovimientoNoEncontrado(LookupError):
 
 class MovimientoNoAprobable(ValueError):
     """El movimiento está anulado; no se puede aprobar."""
+
+
+class MovimientoYaAnulado(ValueError):
+    """No se puede corregir un movimiento que ya está anulado."""
 
 
 # ---------------------------------------------------------------------------
@@ -144,7 +149,11 @@ def crear_borrador(s: Session, negocio_id: int, extraccion: Extraccion) -> Movim
     """
     tipo = tipo_de(extraccion)
     total = calcular_total(extraccion)
+    cliente = _resolver_cliente(s, negocio_id, extraccion)
+    return _guardar_borrador(s, negocio_id, cliente, tipo, total, extraccion)
 
+
+def _resolver_cliente(s: Session, negocio_id: int, extraccion: Extraccion) -> Cliente:
     try:
         resultado = buscar_o_crear(
             s, negocio_id, extraccion.cliente.nombre, extraccion.cliente.referencia
@@ -153,8 +162,19 @@ def crear_borrador(s: Session, negocio_id: int, extraccion: Extraccion) -> Movim
         raise ClienteFaltante("La nota no dice de qué cliente es") from e
     if resultado.ambiguos:
         raise ClienteAmbiguo(resultado.ambiguos)
-    cliente = resultado.cliente
+    return resultado.cliente
 
+
+def _guardar_borrador(
+    s: Session,
+    negocio_id: int,
+    cliente: Cliente,
+    tipo: TipoMovimiento,
+    total: int,
+    extraccion: Extraccion,
+    anulados: Movimiento | None = None,
+) -> Movimiento:
+    """Inserta el borrador (y anula `anulados`, si hay) en un solo commit y registra el evento."""
     movimiento = Movimiento(
         negocio_id=negocio_id,
         cliente_id=cliente.id,
@@ -165,21 +185,22 @@ def crear_borrador(s: Session, negocio_id: int, extraccion: Extraccion) -> Movim
         fecha_pago=extraccion.fecha_pago,
     )
     s.add(movimiento)
+    if anulados is not None:
+        anulados.estado = EstadoMovimiento.anulado
+        s.add(anulados)
     s.commit()
     s.refresh(movimiento)
 
-    eventos.registrar(
-        s,
-        TipoEvento.borrador,
-        {
-            "movimiento_id": movimiento.id,
-            "cliente": cliente.nombre,
-            "tipo": tipo.value,
-            "total": contador.formato_pesos(total),
-            "fecha_pago": movimiento.fecha_pago.isoformat() if movimiento.fecha_pago else None,
-        },
-        negocio_id=negocio_id,
-    )
+    datos = {
+        "movimiento_id": movimiento.id,
+        "cliente": cliente.nombre,
+        "tipo": tipo.value,
+        "total": contador.formato_pesos(total),
+        "fecha_pago": movimiento.fecha_pago.isoformat() if movimiento.fecha_pago else None,
+    }
+    if anulados is not None:
+        datos["corrige_movimiento_id"] = anulados.id
+    eventos.registrar(s, TipoEvento.borrador, datos, negocio_id=negocio_id)
     s.refresh(movimiento)
     return movimiento
 
@@ -262,5 +283,24 @@ def aprobar(s: Session, movimiento_id: int, negocio_id: int) -> Movimiento:
 
 
 def corregir(s: Session, movimiento_id: int, negocio_id: int, extraccion: Extraccion) -> Movimiento:
-    """Anula el movimiento y crea un borrador nuevo con la corrección."""
-    raise NotImplementedError("LIB-07")
+    """Anula el movimiento y crea un borrador nuevo con la corrección.
+
+    - El nuevo nace `borrador` (nada se aprueba sin el dueño); el anterior queda `anulado`.
+    - Si la corrección no dice de qué cliente es, conserva el del movimiento original.
+    - Inexistente o de otro negocio: `MovimientoNoEncontrado`; ya anulado: `MovimientoYaAnulado`.
+    - Todo error se lanza antes de escribir: el anterior sigue como estaba.
+    Registra el evento `borrador` con `corrige_movimiento_id`.
+    """
+    anterior = s.get(Movimiento, movimiento_id)
+    if anterior is None or anterior.negocio_id != negocio_id:
+        raise MovimientoNoEncontrado(f"No hay movimiento {movimiento_id} en este negocio")
+    if anterior.estado == EstadoMovimiento.anulado:
+        raise MovimientoYaAnulado(f"El movimiento {movimiento_id} ya está anulado")
+
+    tipo = tipo_de(extraccion)
+    total = calcular_total(extraccion)
+    try:
+        cliente = _resolver_cliente(s, negocio_id, extraccion)
+    except ClienteFaltante:
+        cliente = s.get(Cliente, anterior.cliente_id)
+    return _guardar_borrador(s, negocio_id, cliente, tipo, total, extraccion, anulados=anterior)

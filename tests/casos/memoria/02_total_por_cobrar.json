@@ -1,0 +1,24 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "pregunta": "¿Cuánto tengo por cobrar?",
+  "movimientos": [
+    {
+      "cliente": "Lupe",
+      "tipo": "cargo",
+      "centavos": 9400,
+      "dia": 1
+    },
+    {
+      "cliente": "Don Pepe",
+      "tipo": "cargo",
+      "centavos": 4400,
+      "dia": 2
+    }
+  ],
+  "herramienta": "total_por_cobrar",
+  "argumentos": {},
+  "respuesta_modelo": "En total te deben $138 entre 2 personas.",
+  "debe_contener": [
+    "$138"
+  ]
+}

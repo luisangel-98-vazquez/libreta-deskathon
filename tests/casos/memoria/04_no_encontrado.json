@@ -1,0 +1,23 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "pregunta": "¿Cuánto me debe Chuy?",
+  "movimientos": [
+    {
+      "cliente": "Lupe",
+      "tipo": "cargo",
+      "centavos": 1000,
+      "dia": 1
+    }
+  ],
+  "herramienta": "saldo_cliente",
+  "argumentos": {
+    "nombre": "Chuy"
+  },
+  "respuesta_modelo": "No tengo a nadie anotado como Chuy.",
+  "debe_contener": [
+    "Chuy"
+  ],
+  "no_debe_contener": [
+    "$"
+  ]
+}

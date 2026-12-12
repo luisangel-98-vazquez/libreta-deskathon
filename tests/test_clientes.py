@@ -231,3 +231,30 @@ def test_aislamiento_entre_negocios(s, negocio):
     assert r.cliente.id != del_otro.id
     assert r.cliente.negocio_id == negocio
     assert _cuantos(s, otro.id) == 2
+
+
+# --- buscar (no crea) ------------------------------------------------------------------------
+def test_buscar_encuentra_sin_crear(s, negocio):
+    from app.libreta.clientes import buscar
+
+    _alta(s, negocio, "Don Pepe")
+    assert buscar(s, negocio, "pepe").cliente.nombre == "Don Pepe"
+    assert _cuantos(s, negocio) == 1
+
+
+def test_buscar_inexistente_no_crea(s, negocio):
+    from app.libreta.clientes import buscar
+
+    r = buscar(s, negocio, "Nadie")
+    assert r.cliente is None and r.ambiguos is None and not r.es_nuevo
+    assert _cuantos(s, negocio) == 0
+
+
+def test_buscar_ambiguo_y_sin_datos(s, negocio):
+    from app.libreta.clientes import buscar
+
+    _alta(s, negocio, "Pepe Ruiz")
+    _alta(s, negocio, "Pepe López")
+    assert sorted(buscar(s, negocio, "Pepe").ambiguos) == ["Pepe López", "Pepe Ruiz"]
+    with pytest.raises(ValueError):
+        buscar(s, negocio, "  ")
