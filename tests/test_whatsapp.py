@@ -23,6 +23,18 @@ from app.contratos import Boton, TipoMensaje
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def orquestador_falso(monkeypatch) -> list:
+    """El webhook se prueba solo: el orquestador (ORQ-01) tiene sus pruebas y llamaría al LLM."""
+    recibidos: list = []
+
+    async def procesar(mensaje):
+        recibidos.append(mensaje)
+
+    monkeypatch.setattr(main.orquestador, "procesar", procesar)
+    return recibidos
+
+
 def _payload(mensaje: dict) -> dict:
     return {
         "object": "whatsapp_business_account",
@@ -65,7 +77,7 @@ def test_ignora_avisos_de_estado():
     assert parsear_webhook(payload) == []
 
 
-def test_webhook_verificacion_y_eventos():
+def test_webhook_verificacion_y_eventos(orquestador_falso):
     with TestClient(app) as cliente:
         r = cliente.get(
             "/webhook/whatsapp",
@@ -90,6 +102,7 @@ def test_webhook_verificacion_y_eventos():
         eventos = cliente.get("/api/eventos").json()
         assert eventos[-1]["tipo"] == "mensaje_recibido"
         assert cliente.get("/api/eventos", params={"desde": eventos[-1]["id"]}).json() == []
+        assert [m.texto for m in orquestador_falso] == ["Hola"]  # pasó al orquestador
 
 
 # --- Envío y descarga (INF-04) ----------------------------------------------------------------

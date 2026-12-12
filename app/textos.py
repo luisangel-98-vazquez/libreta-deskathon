@@ -23,6 +23,22 @@ MENSAJE_PARA_CLIENTE = (
 )
 RESUMEN_SEMANAL = "Esta semana te deben {total} entre {n} personas. Los que más: {top}."
 
+# --- Pedidos por ORQ-01 (orquestador); panel-ux los revisa en PAN-04 -------------------------
+# Borrador que espera Guardar o Corregir. {fecha} y {diferencia} son las frases de abajo o "".
+BORRADOR_CARGO = "Anoto a {cliente}: {detalle}. Total {total}.{diferencia}{fecha}"
+BORRADOR_CARGO_MONTO = "Anoto que {cliente} te queda a deber {total}.{fecha}"
+BORRADOR_ABONO = "Anoto que {cliente} te dio {monto}."
+BORRADOR_FECHA = " Paga el {fecha}."
+BORRADOR_DIFERENCIA = " Me dijiste {dicho}; la suma me da {total}."
+DE_SIEMPRE = "de siempre"  # marca el precio que salió de tu libreta y no de la nota
+CLIENTE_AMBIGUO = "¿Cuál de ellos? {nombres}"
+CLIENTE_FALTANTE = "¿De quién es esta cuenta?"
+MONTO_FALTANTE = "¿De cuánto fue?"
+PEDIR_CORRECCION = "Dime qué cambio y lo vuelvo a anotar."
+NOTA_NO_VIGENTE = "Esa nota ya no está pendiente. Si hace falta, mándamela otra vez."
+NO_TE_ESCUCHE = "No alcancé a escuchar tu nota. ¿Me la mandas otra vez?"
+INTENTA_EN_UN_MOMENTO = "Ahorita no pude con tu nota. Intenta en un momento, por favor."
+
 BOTON_GUARDAR = "Guardar"
 BOTON_CORREGIR = "Corregir"
 BOTON_VER_DETALLE = "Ver detalle"
