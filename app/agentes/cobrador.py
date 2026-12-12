@@ -13,8 +13,8 @@ defecto, `telegram` para la demo) o del parámetro `canal` (pruebas).
 from __future__ import annotations
 
 import logging
-import os
 import re
+import unicodedata
 from datetime import date
 
 from sqlmodel import Session, select
@@ -22,6 +22,9 @@ from sqlmodel import Session, select
 from app import contador, eventos, textos
 from app.agentes import cargar_prompt
 from app.canales.base import Canal
+from app.canales.telegram import Telegram
+from app.canales.whatsapp import WhatsApp
+from app.config import config
 from app.contratos import TipoEvento
 from app.db import Cliente, Evento, Negocio, Recordatorio
 from app.ia import llm  # por módulo: los fixtures de tests/fakes.py lo reemplazan
@@ -37,6 +40,14 @@ _ESQUEMA_MENSAJE = {
 }
 _MAX_CARACTERES = 280
 _PROHIBIDAS = ("adeudo", "moroso", "requerimiento", "deuda", "cobranza", "legal", "interes")
+_CANALES = {"whatsapp": WhatsApp, "telegram": Telegram}
+
+
+def _sin_acentos(texto: str) -> str:
+    base = unicodedata.normalize("NFD", texto.lower())
+    return "".join(c for c in base if unicodedata.category(c) != "Mn")
+
+
 _MONTO = re.compile(r"\$\s?[\d,]+(?:\.\d+)?")
 _TOP = 3
 
@@ -55,7 +66,7 @@ def _valido(mensaje: object, saldo: str) -> str | None:
         return None
     if len([linea for linea in texto.splitlines() if linea.strip()]) > 2:
         return None
-    if any(p in texto.lower() for p in _PROHIBIDAS):
+    if any(p in _sin_acentos(texto) for p in _PROHIBIDAS):
         return None
     montos = _MONTO.findall(texto)
     if saldo not in texto or any(m.replace(" ", "") != saldo for m in montos):
@@ -90,14 +101,17 @@ async def resumen_semanal(s: Session, negocio_id: int) -> str:
         return ""
     total = consultas.total_por_cobrar(s, negocio_id)
     top = ", ".join(f"{d['cliente']} ({d['saldo']})" for d in deudores[:_TOP])
-    return textos.RESUMEN_SEMANAL.format(total=total["total"], n=len(deudores), top=top)
+    plantilla = textos.RESUMEN_SEMANAL_UNO if len(deudores) == 1 else textos.RESUMEN_SEMANAL
+    return plantilla.format(total=total["total"], n=len(deudores), top=top)
 
 
 # --- Revisión diaria ----------------------------------------------------------------------------
-def _canal_por_defecto() -> Canal:
-    from app import orquestador  # import tardío: orquestador carga canales y agentes
-
-    return orquestador._canal_para(os.getenv("CANAL_AVISOS", "whatsapp").strip().lower())
+def canal_de_avisos() -> Canal:
+    """El canal de `config.canal_avisos`; ValueError si el nombre no existe."""
+    try:
+        return _CANALES[config.canal_avisos]()
+    except KeyError:
+        raise ValueError(f"CANAL_AVISOS desconocido: {config.canal_avisos!r}") from None
 
 
 def _ya_hecho(s: Session, negocio_id: int, tipo: TipoEvento, marca: str, fecha: date) -> bool:
@@ -144,15 +158,14 @@ async def _avisar_recordatorio(s: Session, negocio: Negocio, canal: Canal, fecha
     cliente = s.get(Cliente, r.cliente_id)
     saldo_txt = contador.formato_pesos(saldo)
     mensaje = await redactar_mensaje_cliente(
-        cliente.nombre, saldo_txt, negocio.nombre or "mi negocio"
+        cliente.nombre, saldo_txt, negocio.nombre or textos.NEGOCIO_SIN_NOMBRE
     )
 
     # Siempre al dueño (negocio.telefono), nunca al teléfono del cliente.
     await canal.enviar_texto(
         negocio.telefono, textos.RECORDATORIO.format(cliente=cliente.nombre, saldo=saldo_txt)
     )
-    await canal.enviar_texto(negocio.telefono, mensaje)
-
+    # El primer aviso ya salió: se marca antes del segundo envío para no repetirlo mañana.
     r.estado = "enviado"
     s.add(r)
     s.commit()
@@ -168,6 +181,7 @@ async def _avisar_recordatorio(s: Session, negocio: Negocio, canal: Canal, fecha
         },
         negocio_id=negocio.id,
     )
+    await canal.enviar_texto(negocio.telefono, mensaje)
     return 1
 
 
@@ -187,14 +201,27 @@ async def _avisar_resumen(s: Session, negocio: Negocio, canal: Canal, fecha: dat
     return 1
 
 
-async def revisar(s: Session, fecha: date, canal: Canal | None = None) -> int:
+async def revisar(
+    s: Session, fecha: date, canal: Canal | None = None, telefono: str | None = None
+) -> int:
     """Devuelve cuántos avisos mandó (recordatorios y resúmenes de los lunes).
+
+    Con `telefono`, revisa sólo el negocio de ese dueño (la simulación de la demo).
 
     Un fallo del canal con un negocio se registra como evento `error` y no frena a los demás.
     """
-    canal = canal or _canal_por_defecto()
+    if canal is None:
+        try:
+            canal = canal_de_avisos()
+        except ValueError as e:
+            log.warning("Cobrador: %s", e)
+            eventos.registrar(s, TipoEvento.error, {"paso": "cobrador", "detalle": "canal_avisos"})
+            return 0
+    consulta = select(Negocio)
+    if telefono is not None:
+        consulta = consulta.where(Negocio.telefono == telefono)
     enviados = 0
-    for negocio in s.exec(select(Negocio)).all():
+    for negocio in s.exec(consulta).all():
         for paso in (_avisar_recordatorio, _avisar_resumen):
             try:
                 enviados += await paso(s, negocio, canal, fecha)

@@ -35,6 +35,8 @@ class Config:
     llm_model: str = field(default_factory=lambda: _get("LLM_MODEL"))
     database_url: str = field(default_factory=lambda: _get("DATABASE_URL", "sqlite:///libreta.db"))
     panel_origin: str = field(default_factory=lambda: _get("PANEL_ORIGIN"))
+    # Canal por el que el Cobrador avisa al dueño: "whatsapp" (por defecto) o "telegram" (demo).
+    canal_avisos: str = field(default_factory=lambda: _get("CANAL_AVISOS", "whatsapp").lower())
     zona_horaria: str = field(default_factory=lambda: _get("ZONA_HORARIA", "America/Cancun"))
 
 

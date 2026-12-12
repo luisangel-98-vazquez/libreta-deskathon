@@ -129,7 +129,7 @@ async def simular_fecha(s: SesionDB, cuerpo: SimularFecha | None = None) -> dict
     if not demo.habilitada():
         raise HTTPException(status_code=403, detail="simulación deshabilitada (DEMO_HABILITADA)")
     fecha = cuerpo.fecha if cuerpo and cuerpo.fecha else _proximo_viernes(demo.hoy_local())
-    avisos = await cobrador.revisar(s, fecha)
+    avisos = await cobrador.revisar(s, fecha, telefono=demo.telefono_demo().telefono)
     return {"ok": True, "fecha": fecha.isoformat(), "avisos": avisos}
 
 

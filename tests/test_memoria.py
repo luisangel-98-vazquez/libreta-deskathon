@@ -106,6 +106,15 @@ def test_cifra_inventada_corregida_en_el_reintento(s, llm_falso):
     assert texto == "Lupe te debe $94."
 
 
+def test_cifra_inventada_en_pesos_tambien_se_revisa(s, llm_falso):
+    negocio = _sembrar(s, [{"cliente": "Lupe", "tipo": "cargo", "centavos": 9400, "dia": 1}])
+    llm_falso.herramientas_a_llamar = [("saldo_cliente", {"nombre": "Lupe"})]
+    llm_falso.textos += ["Lupe te debe 95 pesos.", "Lupe te debe 94 pesos."]
+    texto = asyncio.run(memoria.responder(s, negocio, "¿Cuánto me debe Lupe?", HOY))
+    assert texto == "Lupe te debe 94 pesos."
+    assert "$95" in llm_falso.llamadas[1].usuario
+
+
 def test_cifra_sin_llamar_herramienta_es_invalida(s, llm_falso):
     negocio = _sembrar(s, [{"cliente": "Lupe", "tipo": "cargo", "centavos": 9400, "dia": 1}])
     llm_falso.textos += ["Te deben $94.", "Te deben $94."]

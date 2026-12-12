@@ -22,6 +22,8 @@ MENSAJE_PARA_CLIENTE = (
     "Hola {cliente}, le recuerdo que quedó pendiente {saldo} de {negocio}. ¡Gracias!"
 )
 RESUMEN_SEMANAL = "Esta semana te deben {total} entre {n} personas. Los que más: {top}."
+RESUMEN_SEMANAL_UNO = "Esta semana te deben {total} entre 1 persona. Los que más: {top}."
+NEGOCIO_SIN_NOMBRE = "mi negocio"  # el cliente lo lee en el mensaje que el dueño reenvía
 
 # --- Pedidos por ORQ-01 (orquestador); panel-ux los revisa en PAN-04 -------------------------
 # Borrador que espera Guardar o Corregir. {fecha} y {diferencia} son las frases de abajo o "".
@@ -38,6 +40,9 @@ PEDIR_CORRECCION = "Dime qué cambio y lo vuelvo a anotar."
 NOTA_NO_VIGENTE = "Esa nota ya no está pendiente. Si hace falta, mándamela otra vez."
 NO_TE_ESCUCHE = "No alcancé a escuchar tu nota. ¿Me la mandas otra vez?"
 INTENTA_EN_UN_MOMENTO = "Ahorita no pude con tu nota. Intenta en un momento, por favor."
+NOTA_INCOMPLETA = "Todavía no me alcanza para anotarla. ¿Me mandas la nota completa otra vez?"
+NADA_QUE_CORREGIR = "No tengo ninguna nota por guardar que corregir. Mándame la nota otra vez."
+YA_GUARDADA = "Esa nota ya está guardada, así que no la puedo cambiar. Mándame la nota correcta."
 
 BOTON_GUARDAR = "Guardar"
 BOTON_CORREGIR = "Corregir"
