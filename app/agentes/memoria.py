@@ -30,6 +30,7 @@ _HERRAMIENTAS = (
     consultas.total_por_cobrar,
 )
 _PESOS = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?")
+_PESOS_EN_LETRA = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*pesos\b", re.IGNORECASE)
 _AVISO_CIFRAS = (
     "\n\nAviso: tu respuesta anterior traía cifras que las herramientas no devolvieron "
     "({cifras}). Vuelve a contestar copiando los montos tal cual salen de las herramientas."
@@ -37,8 +38,9 @@ _AVISO_CIFRAS = (
 
 
 def _cifras(texto: str) -> set[str]:
-    """Montos en pesos de un texto, normalizados ('$ 1,240' -> '$1,240')."""
-    return {re.sub(r"\s", "", m) for m in _PESOS.findall(texto)}
+    """Montos en pesos de un texto, normalizados ('$ 1,240' y '1,240 pesos' -> '$1,240')."""
+    con_signo = {re.sub(r"\s", "", m) for m in _PESOS.findall(texto)}
+    return con_signo | {f"${m}" for m in _PESOS_EN_LETRA.findall(texto)}
 
 
 def _cifras_ajenas(respuesta: str, salidas: list[tuple[str, Any]]) -> set[str]:

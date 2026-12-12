@@ -77,10 +77,10 @@ El panel se construye sólo con esto. Montos en centavos y también formateados.
 | `extraccion` | `{extraccion}` (la `Extraccion` tal como salió de Escucha) |
 | `completado_con_historial` | `{sugeridos: [{descripcion, precio_centavos, precio}]}` |
 | `calculo` | `{total_centavos, total, diferencia_centavos}` |
-| `borrador` | `{movimiento_id, cliente, tipo, total, fecha_pago}` |
+| `borrador` | `{movimiento_id, cliente, tipo, total, fecha_pago}`; si corrige otro movimiento, también `corrige_movimiento_id` |
 | `aprobacion` | `{movimiento_id, cliente, saldo_centavos, saldo}` |
 | `consulta` | `{pregunta, herramientas: [nombres]}` |
-| `respuesta` | `{texto}` |
+| `respuesta` | `{texto}`; el resumen semanal del Cobrador agrega `fecha` y `aviso: "resumen"` |
 | `recordatorio_programado` | `{cliente, fecha}` |
-| `recordatorio_enviado` | `{cliente, saldo, mensaje_para_cliente}` |
+| `recordatorio_enviado` | `{cliente, saldo, mensaje_para_cliente, fecha, aviso}` (`fecha` y `aviso` evitan repetir el aviso del día) |
 | `error` | `{paso, detalle}` (nunca llaves ni trazas completas) |
