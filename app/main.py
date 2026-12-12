@@ -21,6 +21,7 @@ from app.canales.whatsapp import firma_valida, parsear_webhook
 from app.config import config
 from app.contratos import EventoPublico, MensajeEntrante, TipoEvento
 from app.db import crear_tablas, engine, sesion
+from app.libreta import demo
 
 log = logging.getLogger("libreta")
 SesionDB = Annotated[Session, Depends(sesion)]
@@ -119,6 +120,21 @@ def simular_fecha() -> dict:
 
 
 @app.post("/api/demo/reiniciar")
-def reiniciar_demo() -> dict:
-    """Borra los datos y vuelve a sembrar la demo (scripts/sembrar_demo.py). LIB-02."""
-    raise HTTPException(status_code=501, detail="LIB-02 pendiente")
+def reiniciar_demo(s: SesionDB) -> dict:
+    """Borra TODOS los datos (eventos incluidos) y vuelve a sembrar la demo. LIB-02.
+
+    Protección: sólo corre con `DEMO_HABILITADA=1` en el entorno; si no, 403 y no borra nada.
+    El negocio usa `DEMO_TELEFONO` (si falta, "demo"). Ver app/libreta/demo.py.
+    """
+    if not demo.habilitada():
+        raise HTTPException(status_code=403, detail="reinicio deshabilitado (DEMO_HABILITADA)")
+    tel = demo.telefono_demo()
+    if tel.de_relleno:
+        log.warning('DEMO_TELEFONO vacío: el negocio de la demo queda con teléfono "demo".')
+    negocio = demo.reiniciar(s, tel.telefono)
+    return {
+        "ok": True,
+        "negocio_id": negocio.id,
+        "negocio": negocio.nombre,
+        "telefono_configurado": not tel.de_relleno,
+    }
