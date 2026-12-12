@@ -195,6 +195,55 @@ async def test_fallo_del_canal_se_registra_y_sigue(s, canal_falso, llm_falso):
     assert s.exec(select(Recordatorio)).one().estado == "pendiente"  # reintenta mañana
 
 
+@_sync
+async def test_segundo_envio_fallido_no_repite_el_primer_aviso(s, canal_falso, llm_falso):
+    n = _negocio(s)
+    _deuda(s, n, "Don Pepe", 5000)
+    llm_falso.json_respuestas.append({"mensaje": "x"})
+    envios = []
+
+    async def segundo_falla(telefono, texto):
+        envios.append(texto)
+        if len(envios) == 2:
+            raise RuntimeError("sin red")
+
+    canal_falso.enviar_texto = segundo_falla
+    assert await cobrador.revisar(s, VIERNES, canal=canal_falso) == 0
+    assert s.exec(select(Recordatorio)).one().estado == "enviado"
+    assert _eventos(s, TipoEvento.error)
+    assert await cobrador.revisar(s, VIERNES, canal=canal_falso) == 0
+    assert len(envios) == 2  # el aviso no se repite
+
+
+@_sync
+async def test_revisar_solo_el_negocio_pedido(s, canal_falso, llm_falso):
+    a, b = _negocio(s), _negocio(s, "5215550000002")
+    _deuda(s, a, "Don Pepe", 5000)
+    _deuda(s, b, "Doña Rosa", 3000)
+    llm_falso.json_respuestas.extend([{"mensaje": "x"}, {"mensaje": "x"}])
+    assert await cobrador.revisar(s, VIERNES, canal=canal_falso, telefono="5215550000002") == 1
+    assert {e.telefono for e in canal_falso.enviados} == {"5215550000002"}
+
+
+@_sync
+async def test_canal_de_avisos_invalido_registra_error(s, monkeypatch):
+    from dataclasses import replace
+
+    _deuda(s, _negocio(s), "Don Pepe", 5000)
+    monkeypatch.setattr(cobrador, "config", replace(cobrador.config, canal_avisos="sms"))
+    assert await cobrador.revisar(s, VIERNES) == 0
+    assert _eventos(s, TipoEvento.error)[0].datos_json["detalle"] == "canal_avisos"
+
+
+def test_canal_de_avisos_valido(monkeypatch):
+    from dataclasses import replace
+
+    from app.canales.telegram import Telegram
+
+    monkeypatch.setattr(cobrador, "config", replace(cobrador.config, canal_avisos="telegram"))
+    assert isinstance(cobrador.canal_de_avisos(), Telegram)
+
+
 # --- resumen semanal ----------------------------------------------------------------------------
 @_sync
 async def test_resumen_semanal_formatea_con_el_contador(s):
@@ -204,6 +253,26 @@ async def test_resumen_semanal_formatea_con_el_contador(s):
     assert await cobrador.resumen_semanal(s, n.id) == textos.RESUMEN_SEMANAL.format(
         total="$144", n=2, top="Doña Rosa ($94), Don Pepe ($50)"
     )
+
+
+@_sync
+async def test_resumen_con_un_solo_deudor_va_en_singular(s):
+    n = _negocio(s)
+    _deuda(s, n, "Don Pepe", 5000, recordar=None)
+    texto = await cobrador.resumen_semanal(s, n.id)
+    assert "1 persona." in texto
+    assert "personas" not in texto
+
+
+@_sync
+async def test_sin_nombre_de_negocio_usa_el_texto_comun(s, canal_falso, llm_falso):
+    n = _negocio(s)
+    n.nombre = None
+    s.add(n)
+    _deuda(s, n, "Don Pepe", 5000)
+    llm_falso.json_respuestas.append({"mensaje": "x"})
+    await cobrador.revisar(s, VIERNES, canal=canal_falso)
+    assert "mi negocio" in canal_falso.enviados[1].texto
 
 
 @_sync
@@ -245,6 +314,7 @@ async def test_mensaje_del_llm_valido(llm_falso):
 @pytest.mark.parametrize(
     "salida",
     [
+        {"mensaje": "Le recuerdo el interés de $50."},  # palabra de cobranza con acento
         {"mensaje": "Le recuerdo su adeudo de $50."},  # palabra de cobranza
         {"mensaje": "Le recuerdo $60, gracias."},  # monto cambiado
         {"mensaje": "Le recuerdo su saldo, gracias."},  # sin monto
@@ -288,8 +358,8 @@ def test_simular_fecha_corre_el_cobrador(monkeypatch, canal_falso, llm_falso):
     crear_tablas(motor)
     llamadas = []
 
-    async def revisar(sesion, fecha):
-        llamadas.append(fecha)
+    async def revisar(sesion, fecha, telefono=None):
+        llamadas.append((fecha, telefono))
         return 1
 
     def sesion_de_prueba():
@@ -297,6 +367,7 @@ def test_simular_fecha_corre_el_cobrador(monkeypatch, canal_falso, llm_falso):
             yield x
 
     monkeypatch.setenv("DEMO_HABILITADA", "1")
+    monkeypatch.setenv("DEMO_TELEFONO", "5215559999999")
     monkeypatch.setattr(main.cobrador, "revisar", revisar)
     main.app.dependency_overrides[main.sesion] = sesion_de_prueba
     try:
@@ -307,7 +378,7 @@ def test_simular_fecha_corre_el_cobrador(monkeypatch, canal_falso, llm_falso):
         assert date.fromisoformat(r.json()["fecha"]).weekday() == 4
     finally:
         main.app.dependency_overrides.clear()
-    assert llamadas[0] == VIERNES
+    assert llamadas[0] == (VIERNES, "5215559999999")
 
 
 @pytest.mark.llm
