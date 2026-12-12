@@ -7,7 +7,6 @@ luego Escucha), `stt_falso` transcribe y `canal_falso` guarda lo que se le "env�
 from __future__ import annotations
 
 import asyncio
-import functools
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -35,7 +34,7 @@ from app.contratos import (
 from app.db import Audio, Movimiento, Negocio, Precio, crear_tablas
 from app.db import Cliente as ClienteDB
 from app.ia import llm, stt
-from app.libreta import consultas, movimientos
+from app.libreta import movimientos
 
 TEL = "5215550000001"
 # Martes 15 de diciembre de 2026, 13:00 en Cancún (UTC-5).
@@ -207,14 +206,7 @@ def test_nota_borrador_guardar_saldo_y_pregunta(s, canal_falso, llm_falso, monke
     assert _tipos(s, desde) == ["aprobacion", "recordatorio_programado", "respuesta"]
     assert len(llm_falso.llamadas) == 2  # el botón no pasa por el LLM
 
-    # 3. Pregunta → respuesta. Memoria (IA-06) se sustituye por una que usa las herramientas.
-    async def memoria_falsa(sesion, negocio_id, pregunta, fecha):
-        herramientas = {
-            "saldo_cliente": functools.partial(consultas.saldo_cliente, sesion, negocio_id)
-        }
-        return await llm.responder_con_herramientas("memoria", pregunta, herramientas)
-
-    monkeypatch.setattr(memoria, "responder", memoria_falsa)
+    # 3. Pregunta → respuesta, con la Memoria real (IA-06) y el LLM falso.
     llm_falso.json_respuestas.append(_clasificacion(Intencion.consultar))
     llm_falso.herramientas_a_llamar = [("saldo_cliente", {"nombre": "Don Pepe"})]
     llm_falso.textos.append("Don Pepe te debe $44.")
@@ -224,7 +216,7 @@ def test_nota_borrador_guardar_saldo_y_pregunta(s, canal_falso, llm_falso, monke
     assert llm_falso.resultados_herramientas[0][1]["saldo"] == "$44"
     assert _tipos(s, desde) == ["intencion", "consulta", "respuesta"]
     consulta = eventos.listar(s, desde)[1].datos
-    assert consulta == {"pregunta": "¿Cuánto me debe Don Pepe?", "herramientas": []}
+    assert consulta == {"pregunta": "¿Cuánto me debe Don Pepe?", "herramientas": ["saldo_cliente"]}
 
 
 def test_negocio_nuevo_recibe_bienvenida_y_termina(s, canal_falso, llm_falso):

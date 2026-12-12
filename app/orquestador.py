@@ -274,14 +274,11 @@ def _nombre_audio(mensaje: MensajeEntrante) -> str:
 
 
 async def _consultar(t: _Turno, pregunta: str) -> None:
-    """Punto de extensión de IA-06: Memoria contesta con las herramientas de consultas.py.
-
-    `herramientas` va vacío porque `memoria.responder` sólo devuelve el texto; el panel muestra
-    entonces la pregunta. Si IA-06 devuelve también las herramientas usadas, se llenan aquí.
-    """
+    """Memoria contesta con las herramientas de consultas.py; el evento lista las que usó."""
     t.paso = "consulta"
-    _registrar(t, TipoEvento.consulta, {"pregunta": pregunta, "herramientas": []})
-    respuesta = await memoria.responder(t.s, t.negocio_id, pregunta, _hoy(t.mensaje))
+    usadas: list[str] = []
+    respuesta = await memoria.responder(t.s, t.negocio_id, pregunta, _hoy(t.mensaje), usadas)
+    _registrar(t, TipoEvento.consulta, {"pregunta": pregunta, "herramientas": usadas})
     await _responder(t, respuesta)
 
 
