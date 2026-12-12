@@ -5,20 +5,34 @@
  * que una recarga vuelve a pedir desde el evento 0 y queda igual.
  *
  * Modos:
- *   ?ejemplo=1            lee ejemplo-eventos.json y los muestra uno a uno, sin servidor.
+ *   ?demo=1               guion fijo de Doña Lupe (demo-eventos.json), sin servidor. Avanza con
+ *                         Siguiente, la barra espaciadora o →; &auto=1 lo reproduce solo.
+ *   ?ejemplo=1            alias de ?demo=1&auto=1 (el modo ejemplo de PAN-01).
  *   (sin parámetros)      pregunta a la misma origin cada 1.5 s.
- *   ?api=https://host     pregunta a otro host (https, o http sólo para localhost).
+ *   ?api=<host>           pregunta a otro host, sólo si está en la lista fija (ver baseDelApi).
  *
- * El panel no hace cuentas de dinero: copia los montos ya formateados. Los únicos montos que el
- * contrato manda sólo en centavos (precios dichos en voz) se convierten a texto partiendo la
- * cadena, sin dividir ni redondear.
+ * El panel no hace cuentas de dinero: copia los montos ya formateados y sólo compara centavos.
+ * Los únicos montos que el contrato manda sólo en centavos (precios dichos en voz, diferencia de
+ * la cuenta) se convierten a texto partiendo la cadena, sin dividir ni redondear.
  */
 "use strict";
 
 (() => {
+  /**
+   * Hosts https (sólo el nombre, p. ej. "libreta.ejemplo.dev") con los que el panel puede hablar
+   * además de la misma origin y localhost. Aquí va el host del túnel. Quien agregue uno debe
+   * agregarlo también a connect-src en el Content-Security-Policy de index.html.
+   */
+  const HOSTS_PERMITIDOS = Object.freeze([]);
+  const HOSTS_LOCALES = Object.freeze(["localhost", "127.0.0.1"]);
+
   const PARAMS = new URLSearchParams(window.location.search);
-  const MODO_EJEMPLO = PARAMS.get("ejemplo") === "1";
-  const PAUSA_EJEMPLO_MS = 1500;
+  const MODO_DEMO = PARAMS.get("demo") === "1" || PARAMS.get("ejemplo") === "1";
+  const DEMO_AUTOMATICA = PARAMS.get("ejemplo") === "1" || PARAMS.get("auto") === "1";
+  const ARCHIVO_DEMO = "demo-eventos.json";
+  const PAUSA_EVENTO_MS = 650; // entre eventos de un paso, al avanzar a mano
+  const PAUSA_EVENTO_AUTO_MS = 1300; // entre eventos, en reproducción automática
+  const PAUSA_ENTRE_PASOS_MS = 3500; // entre pasos, en reproducción automática
   const PAUSA_CONSULTA_MS = 1500;
   const PAUSA_MAXIMA_MS = 8000;
   const LIMITE_LOTE = 200; // el servidor devuelve como mucho 200 por llamada
@@ -29,7 +43,6 @@
   const $libreta = document.getElementById("libreta");
   const $estado = document.getElementById("estado");
   const $estadoTexto = document.getElementById("estado-texto");
-  const $repetir = document.getElementById("repetir");
 
   // ------------------------------------------------------------------------------------------
   // Utilidades
@@ -105,6 +118,38 @@
   };
 
   const TIPO_MOVIMIENTO = { cargo: "fiado", abono: "pago" };
+
+  const HERRAMIENTAS = {
+    saldo_cliente: "cuánto debe el cliente",
+    deudores: "quién me debe",
+    movimientos_cliente: "lo que se ha llevado el cliente",
+    total_por_cobrar: "cuánto me deben en total",
+  };
+
+  function herramientasLegibles(lista) {
+    const nombres = Array.isArray(lista) ? lista : [];
+    return nombres.map((h) => HERRAMIENTAS[h] || texto(h)).filter(Boolean).join(", ");
+  }
+
+  /** Compara centavos sin restarlos (el panel no hace aritmética de dinero). */
+  function compararCentavos(a, b) {
+    if (a > b) return 1;
+    if (a < b) return -1;
+    return 0;
+  }
+
+  /**
+   * diferencia_centavos = lo dicho − lo que suma la nota (contador.diferencia). Devuelve
+   * "dijiste $1 de más" o "dijiste $1 de menos", o "" si no hay diferencia. El signo se lee
+   * comparando y se quita de la cadena; no se calcula nada.
+   */
+  function textoDiferencia(centavos) {
+    if (!Number.isInteger(centavos)) return "";
+    const lado = compararCentavos(centavos, 0);
+    if (lado === 0) return "";
+    const monto = (pesosDesdeCentavos(centavos) || "").replace(/^-/, "");
+    return `dijiste ${monto} de ${lado > 0 ? "más" : "menos"}`;
+  }
 
   // ------------------------------------------------------------------------------------------
   // Estado: se deriva sólo de los eventos
@@ -199,8 +244,15 @@
           fecha: texto(datos.fecha),
           estado: "pendiente",
         });
+        // Si es de la nota que acabo de guardar, también lo digo en la nota.
+        if (nota && nota.aprobacion && texto(nota.aprobacion.cliente) === texto(datos.cliente)) {
+          nota.recordatorio = datos;
+        }
         break;
       case "recordatorio_enviado": {
+        // El aviso llega solo (no es parte de una conversación): es una nota nueva.
+        estado.nota = notaNueva(evento);
+        estado.nota.aviso = datos;
         const prefijo = claveCliente(evento, datos.cliente) + "|";
         let marcado = false;
         for (const [clave, recordatorio] of estado.recordatorios) {
@@ -226,7 +278,7 @@
         break;
       }
       case "error":
-        if (nota) nota.errores.push(datos);
+        asegurarNota(evento).errores.push(datos);
         break;
       default:
         break;
@@ -244,7 +296,9 @@
       case "mensaje_recibido": {
         const canal = d.canal === "telegram" ? "por Telegram" : "por WhatsApp";
         if (d.tipo === "audio") return ["Me llegó un audio", canal];
-        if (d.tipo === "boton") return ["Tocaste un botón", canal];
+        if (d.tipo === "boton") {
+          return [texto(d.texto) ? `Tocaste “${texto(d.texto)}”` : "Tocaste un botón", canal];
+        }
         return ["Me llegó un mensaje", texto(d.texto, canal)];
       }
       case "transcripcion":
@@ -255,6 +309,8 @@
         const x = d.extraccion || {};
         const cliente = texto(x.cliente && (x.cliente.nombre || x.cliente.referencia), "sin nombre");
         const n = Array.isArray(x.conceptos) ? x.conceptos.length : 0;
+        const monto = pesosDesdeCentavos(x.monto_mencionado_centavos);
+        if (!n && monto) return ["Lo que entendí", `${cliente} · ${monto}`];
         return ["Lo que entendí", `${cliente} · ${n} ${n === 1 ? "cosa" : "cosas"}`];
       }
       case "completado_con_historial": {
@@ -265,8 +321,10 @@
           s.map((x) => `${texto(x.descripcion)} a ${texto(x.precio, "?")}`).join(" · "),
         ];
       }
-      case "calculo":
-        return ["Hice la cuenta", `Total ${texto(d.total, "—")}`];
+      case "calculo": {
+        const diferencia = textoDiferencia(d.diferencia_centavos);
+        return ["Hice la cuenta", `Total ${texto(d.total, "—")}${diferencia ? ` · ${diferencia}` : ""}`];
+      }
       case "borrador": {
         const partes = [texto(d.cliente, "Sin nombre"), texto(d.total)];
         if (d.fecha_pago) partes.push(`paga el ${fechaDePago(d.fecha_pago, true)}`);
@@ -275,7 +333,7 @@
       case "aprobacion":
         return ["Guardado en la libreta", `${texto(d.cliente, "Sin nombre")} me debe ${texto(d.saldo, "—")}`];
       case "consulta":
-        return ["Me preguntaste", texto(d.pregunta, "Revisé la libreta")];
+        return ["Busqué en la libreta", herramientasLegibles(d.herramientas) || texto(d.pregunta)];
       case "respuesta":
         return ["Te contesté", texto(d.texto)];
       case "recordatorio_programado":
@@ -424,8 +482,12 @@
     }
 
     if (nota.consulta) {
+      const buscado = herramientasLegibles(nota.consulta.herramientas);
       $nota.append(
-        bloque("Me preguntaste", el("p", "dato", texto(nota.consulta.pregunta, "Revisé la libreta")))
+        bloque(
+          "Busqué en la libreta",
+          el("p", "dato", buscado ? `Revisé ${buscado}.` : "Revisé la libreta.")
+        )
       );
     }
 
@@ -440,15 +502,15 @@
           el("span", "dinero", texto(c.total, "—"))
         ),
       ];
-      if (Number.isInteger(c.diferencia_centavos) && c.diferencia_centavos !== 0) {
-        const diferencia = (pesosDesdeCentavos(c.diferencia_centavos) || "").replace("-", "");
+      const diferencia = textoDiferencia(c.diferencia_centavos);
+      if (diferencia) {
         contenido.push(
           el(
             "p",
             "aviso-diferencia",
-            "Lo que dijiste no cuadra con la suma: hay ",
+            "No cuadra: ",
             el("strong", null, diferencia),
-            " de diferencia."
+            " de lo que suma la nota. Anoté la suma."
           )
         );
       }
@@ -458,6 +520,7 @@
     // Lo que anoté
     if (nota.aprobacion) {
       const a = nota.aprobacion;
+      const recordatorio = nota.recordatorio;
       $nota.append(
         bloque(
           "Lo que anoté",
@@ -468,20 +531,73 @@
             el("span", "cliente", texto(a.cliente, "Sin nombre")),
             " me debe ",
             el("span", "dinero", texto(a.saldo, "—"))
-          )
+          ),
+          recordatorio && recordatorio.fecha
+            ? el("p", "dato", "Te aviso el ", el("span", "fecha", fechaDePago(recordatorio.fecha)), ".")
+            : null
         )
       );
     } else if (nota.borrador) {
+      const b = nota.borrador;
+      const tipo = TIPO_MOVIMIENTO[b.tipo];
       $nota.append(
         bloque(
           "Lo que anoté",
-          el("span", "sello sello-borrador", "Borrador: falta que lo guardes")
+          el(
+            "span",
+            "sello sello-borrador",
+            tipo && texto(b.total) ? `Borrador: ${tipo} de ` : "Borrador",
+            tipo && texto(b.total) ? el("span", "dinero", texto(b.total)) : null,
+            " · falta que lo guardes"
+          )
         )
       );
     }
 
     if (nota.respuesta) {
       $nota.append(bloque("Lo que contesté", el("p", "respuesta", nota.respuesta)));
+    }
+
+    // Aviso del día de pago (llega solo, sin que nadie escriba)
+    if (nota.aviso) {
+      const a = nota.aviso;
+      $nota.append(
+        bloque(
+          "Te dejé un aviso",
+          el(
+            "div",
+            "encabezado-nota",
+            el("span", "cliente", texto(a.cliente, "Sin nombre")),
+            el("span", "intencion", "Hoy le toca pagar")
+          ),
+          el("div", "cuenta", el("span", "cuenta-etiqueta", "Me debe"), el("span", "dinero", texto(a.saldo, "—")))
+        )
+      );
+      if (texto(a.mensaje_para_cliente)) {
+        $nota.append(
+          bloque(
+            "Para que se lo reenvíes",
+            el("p", "mensaje-listo mensaje-grande", texto(a.mensaje_para_cliente))
+          )
+        );
+      }
+    }
+
+    // Lo que no me salió
+    const errores = nota.errores.filter((e) => e && (texto(e.paso) || texto(e.detalle)));
+    if (errores.length) {
+      $nota.append(
+        bloque(
+          "Algo no me salió",
+          el(
+            "ul",
+            "errores",
+            ...errores.map((e) =>
+              el("li", null, [texto(e.paso), texto(e.detalle)].filter(Boolean).join(": "))
+            )
+          )
+        )
+      );
     }
   }
 
@@ -492,9 +608,11 @@
   function pintarLibreta(idsNuevos) {
     $libreta.replaceChildren();
 
-    // Quién me debe (ordenado de mayor a menor saldo; sólo compara, no suma)
+    // Quién me debe (ordenado de mayor a menor saldo; sólo compara, no resta)
     const clientes = [...estado.clientes.values()].sort(
-      (a, b) => b.saldo_centavos - a.saldo_centavos || a.cliente.localeCompare(b.cliente, "es")
+      (a, b) =>
+        compararCentavos(b.saldo_centavos, a.saldo_centavos) ||
+        a.cliente.localeCompare(b.cliente, "es")
     );
     const saldos = clientes.length
       ? el(
@@ -592,6 +710,10 @@
     for (const evento of nuevos) agregarALineaDeTiempo(evento, animar);
     pintarNota();
     pintarLibreta(animar ? new Set(nuevos.map((e) => e.id)) : new Set());
+    // Lo más nuevo a la vista: arriba en la línea de tiempo, abajo en la nota.
+    const comportamiento = animar ? "smooth" : "auto";
+    $eventos.scrollTo({ top: 0, behavior: comportamiento });
+    $nota.scrollTo({ top: $nota.scrollHeight, behavior: comportamiento });
     primeraCarga = false;
   }
 
@@ -609,75 +731,263 @@
   }
 
   // ------------------------------------------------------------------------------------------
-  // Modo ejemplo: eventos fijos, sin servidor
+  // Modo demo: el guion fijo de Doña Lupe, sin servidor
   // ------------------------------------------------------------------------------------------
+  //
+  // demo-eventos.json = {pasos: [{paso, titulo, guion, eventos: [EventoPublico…]}]}. El estado
+  // de la demo vive sólo en memoria: una recarga vuelve al inicio. Para regresar un paso se
+  // reconstruye la pantalla desde cero con los eventos de los pasos anteriores, igual que hace
+  // el modo real al recargar.
 
-  let temporizadorEjemplo = null;
+  const demo = {
+    pasos: [],
+    hechos: 0, // pasos ya mostrados completos
+    enCurso: null, // {i} mientras se reproducen los eventos del paso `hechos`
+    auto: false,
+    temporizador: null,
+  };
 
-  function reproducirEjemplo(eventos) {
-    clearTimeout(temporizadorEjemplo);
-    reiniciarPantalla();
-    primeraCarga = false; // en el ejemplo cada evento llega "en vivo"
-    $repetir.hidden = true;
-    let i = 0;
-    const siguiente = () => {
-      if (i >= eventos.length) {
-        mostrarEstado("ejemplo", "Ejemplo completo");
-        $repetir.hidden = false;
-        return;
-      }
-      aplicarLote([eventos[i]]);
-      i += 1;
-      mostrarEstado("ejemplo", `Ejemplo · ${i} de ${eventos.length}`);
-      temporizadorEjemplo = setTimeout(siguiente, PAUSA_EJEMPLO_MS);
-    };
-    siguiente();
+  const $demo = document.getElementById("demo");
+  const $demoPasos = document.getElementById("demo-pasos");
+  const $demoGuion = document.getElementById("demo-guion");
+  const $demoAnterior = document.getElementById("demo-anterior");
+  const $demoSiguiente = document.getElementById("demo-siguiente");
+  const $demoAuto = document.getElementById("demo-auto");
+  const $demoInicio = document.getElementById("demo-inicio");
+
+  function esperar(funcion, ms) {
+    clearTimeout(demo.temporizador);
+    demo.temporizador = setTimeout(funcion, ms);
   }
 
-  async function iniciarEjemplo() {
-    mostrarEstado("ejemplo", "Cargando ejemplo…");
-    let eventos;
+  function detener() {
+    clearTimeout(demo.temporizador);
+    demo.temporizador = null;
+  }
+
+  /** Deja la pantalla como queda al terminar los primeros `n` pasos, sin animar. */
+  function reconstruirHasta(n) {
+    detener();
+    demo.enCurso = null;
+    demo.hechos = Math.max(0, Math.min(n, demo.pasos.length));
+    reiniciarPantalla();
+    aplicarLote(demo.pasos.slice(0, demo.hechos).flatMap((p) => p.eventos));
+    pintarControles();
+  }
+
+  function reproducirPaso() {
+    if (demo.enCurso || demo.hechos >= demo.pasos.length) return;
+    detener();
+    demo.enCurso = { i: 0 };
+    pintarControles();
+    const eventos = demo.pasos[demo.hechos].eventos;
+    const tic = () => {
+      if (!demo.enCurso) return;
+      aplicarLote([eventos[demo.enCurso.i]]);
+      demo.enCurso.i += 1;
+      if (demo.enCurso.i < eventos.length) {
+        esperar(tic, demo.auto ? PAUSA_EVENTO_AUTO_MS : PAUSA_EVENTO_MS);
+      } else {
+        terminarPaso();
+      }
+    };
+    tic();
+  }
+
+  function terminarPaso() {
+    demo.enCurso = null;
+    demo.hechos += 1;
+    if (demo.hechos >= demo.pasos.length) demo.auto = false;
+    pintarControles();
+    if (demo.auto) esperar(reproducirPaso, PAUSA_ENTRE_PASOS_MS);
+  }
+
+  function siguiente() {
+    if (demo.enCurso) {
+      // A media reproducción: muestro de golpe lo que falta del paso.
+      detener();
+      aplicarLote(demo.pasos[demo.hechos].eventos.slice(demo.enCurso.i));
+      terminarPaso();
+      return;
+    }
+    reproducirPaso();
+  }
+
+  function anterior() {
+    demo.auto = false;
+    reconstruirHasta(demo.enCurso ? demo.hechos : demo.hechos - 1);
+  }
+
+  function desdeElInicio() {
+    demo.auto = false;
+    reconstruirHasta(0);
+  }
+
+  function alternarAutomatico() {
+    demo.auto = !demo.auto;
+    if (!demo.auto) {
+      if (!demo.enCurso) detener(); // cancela la espera entre pasos
+      pintarControles();
+      return;
+    }
+    if (demo.hechos >= demo.pasos.length) reconstruirHasta(0);
+    if (!demo.enCurso) reproducirPaso();
+    pintarControles();
+  }
+
+  function irAPaso(k) {
+    demo.auto = false;
+    reconstruirHasta(k);
+    reproducirPaso();
+  }
+
+  function pintarControles() {
+    const total = demo.pasos.length;
+    const foco = demo.enCurso ? demo.hechos : demo.hechos - 1; // el paso que está en pantalla
+    $demoPasos.replaceChildren(
+      ...demo.pasos.map((p, k) => {
+        const clases = ["demo-paso"];
+        if (k === foco) clases.push("demo-paso-actual");
+        else if (k < demo.hechos) clases.push("demo-paso-hecho");
+        else if (k === demo.hechos) clases.push("demo-paso-proximo");
+        const boton = el(
+          "button",
+          clases.join(" "),
+          el("span", "demo-letra", texto(p.paso, String(k + 1))),
+          el("span", "demo-titulo", texto(p.titulo))
+        );
+        boton.type = "button";
+        if (k === foco) boton.setAttribute("aria-current", "step");
+        boton.addEventListener("click", (e) => {
+          soltarFoco(e);
+          irAPaso(k);
+        });
+        return el("li", null, boton);
+      })
+    );
+
+    if (foco >= 0) {
+      const p = demo.pasos[foco];
+      $demoGuion.replaceChildren(
+        el("strong", null, `${texto(p.paso, String(foco + 1))}) `),
+        texto(p.guion, texto(p.titulo))
+      );
+    } else {
+      $demoGuion.textContent = "Lista para empezar. Pulsa Siguiente o la barra espaciadora.";
+    }
+
+    $demoAnterior.disabled = demo.hechos === 0 && !demo.enCurso;
+    $demoSiguiente.disabled = demo.hechos >= total && !demo.enCurso;
+    $demoAuto.textContent = demo.auto ? "Pausa" : "Automático";
+    $demoAuto.setAttribute("aria-pressed", String(demo.auto));
+
+    if (demo.hechos >= total && !demo.enCurso) mostrarEstado("demo", "Demo completa");
+    else if (foco < 0) mostrarEstado("demo", "Demo lista");
+    else mostrarEstado("demo", `Demo · paso ${texto(demo.pasos[foco].paso)} de ${total}`);
+  }
+
+  /** Tras un clic con el ratón suelto el foco, para que la barra espaciadora siga avanzando. */
+  function soltarFoco(evento) {
+    if (evento.detail > 0 && evento.currentTarget instanceof HTMLElement) evento.currentTarget.blur();
+  }
+
+  function atajosDeTeclado(evento) {
+    if (evento.ctrlKey || evento.metaKey || evento.altKey || evento.repeat) return;
+    const enBoton = evento.target instanceof HTMLElement && evento.target.closest("button");
+    // Sobre un botón, Espacio y Enter lo activan como siempre.
+    if (enBoton && (evento.key === " " || evento.key === "Enter")) return;
+    const acciones = {
+      " ": siguiente,
+      ArrowRight: siguiente,
+      PageDown: siguiente, // los presentadores inalámbricos mandan PageDown / PageUp
+      ArrowLeft: anterior,
+      PageUp: anterior,
+      Home: desdeElInicio,
+      a: alternarAutomatico,
+      A: alternarAutomatico,
+    };
+    const accion = acciones[evento.key];
+    if (!accion) return;
+    evento.preventDefault();
+    accion();
+  }
+
+  /** Valida lo mínimo del guion: pasos con eventos que tengan id entero. */
+  function leerGuion(datos) {
+    const pasos = datos && Array.isArray(datos.pasos) ? datos.pasos : null;
+    if (!pasos || !pasos.length) throw new Error("sin pasos");
+    return pasos.map((p) => {
+      if (!p || !Array.isArray(p.eventos)) throw new Error("paso sin eventos");
+      return {
+        paso: texto(p.paso),
+        titulo: texto(p.titulo),
+        guion: texto(p.guion),
+        eventos: p.eventos.filter((e) => e && Number.isInteger(e.id)),
+      };
+    });
+  }
+
+  async function iniciarDemo() {
+    mostrarEstado("demo", "Cargando demo…");
     try {
-      const respuesta = await fetch("ejemplo-eventos.json", { cache: "no-store" });
+      const respuesta = await fetch(ARCHIVO_DEMO, { cache: "no-store", credentials: "omit" });
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-      eventos = await respuesta.json();
-      if (!Array.isArray(eventos)) throw new Error("no es una lista");
+      demo.pasos = leerGuion(await respuesta.json());
     } catch (_) {
-      mostrarEstado("caido", "No pude abrir el ejemplo");
+      mostrarEstado("caido", "No pude abrir la demo");
       $nota.replaceChildren(
         el(
           "p",
           "vacio",
-          "Ábreme con un servidor sencillo (python -m http.server --directory panel) y entra a ?ejemplo=1."
+          "Ábreme con un servidor sencillo (python -m http.server --directory panel) y entra a ?demo=1."
         )
       );
       return;
     }
-    $repetir.addEventListener("click", () => reproducirEjemplo(eventos));
-    reproducirEjemplo(eventos);
+
+    $demo.hidden = false;
+    const botones = [
+      [$demoAnterior, anterior],
+      [$demoSiguiente, siguiente],
+      [$demoAuto, alternarAutomatico],
+      [$demoInicio, desdeElInicio],
+    ];
+    for (const [boton, accion] of botones) {
+      boton.addEventListener("click", (e) => {
+        soltarFoco(e);
+        accion();
+      });
+    }
+    document.addEventListener("keydown", atajosDeTeclado);
+
+    reconstruirHasta(0);
+    if (DEMO_AUTOMATICA) alternarAutomatico();
   }
 
   // ------------------------------------------------------------------------------------------
   // Modo real: polling a /api/eventos
   // ------------------------------------------------------------------------------------------
 
-  /** Devuelve la URL base del API o null si el host no está permitido. */
+  /**
+   * Devuelve la URL base del API o null si el host no está permitido. Sólo acepta la misma
+   * origin, localhost / 127.0.0.1 (http o https) y los hosts https de HOSTS_PERMITIDOS.
+   */
   function baseDelApi() {
+    const mismaOrigin = window.location.protocol === "file:" ? null : window.location.origin;
     const api = PARAMS.get("api");
-    if (!api) {
-      return window.location.protocol === "file:" ? null : window.location.origin;
-    }
+    if (!api) return mismaOrigin;
     let url;
     try {
       url = new URL(api);
     } catch (_) {
       return null;
     }
-    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    if (url.protocol === "https:" || (url.protocol === "http:" && local)) {
-      return url.origin + url.pathname.replace(/\/+$/, "");
-    }
-    return null;
+    if (url.username || url.password || url.search || url.hash) return null;
+    const permitido =
+      url.origin === mismaOrigin ||
+      (HOSTS_LOCALES.includes(url.hostname) && ["http:", "https:"].includes(url.protocol)) ||
+      (url.protocol === "https:" && HOSTS_PERMITIDOS.includes(url.hostname));
+    return permitido ? url.origin + url.pathname.replace(/\/+$/, "") : null;
   }
 
   function iniciarEnVivo() {
@@ -688,7 +998,7 @@
         el(
           "p",
           "vacio",
-          "Indica el servidor con ?api=https://… (o http://localhost), o mira el ejemplo con ?ejemplo=1."
+          "No puedo hablar con ese servidor. Usa la misma origin, http://localhost o un host de la lista; o mira la demo con ?demo=1."
         )
       );
       return;
@@ -728,6 +1038,6 @@
 
   pintarNota();
   pintarLibreta(new Set());
-  if (MODO_EJEMPLO) iniciarEjemplo();
+  if (MODO_DEMO) iniciarDemo();
   else iniciarEnVivo();
 })();
