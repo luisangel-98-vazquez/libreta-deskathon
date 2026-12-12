@@ -63,7 +63,9 @@ def test_caso_cumple_contrato(ruta: Path):
 @pytest.mark.llm
 @pytest.mark.parametrize("ruta", CASOS, ids=[c.stem for c in CASOS])
 def test_escucha_resuelve_caso(ruta: Path):
-    if not os.getenv("LLM_API_KEY"):
+    from app.config import config  # carga .env aunque se corra este archivo solo
+
+    if not (os.getenv("LLM_API_KEY") or config.llm_api_key):
         pytest.skip("Sin LLM_API_KEY")
     from app.agentes import escucha
 
