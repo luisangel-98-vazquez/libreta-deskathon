@@ -4,10 +4,10 @@ Datos: cliente {cliente}, saldo {saldo} (ya formateado, cópialo tal cual), nego
 
 Reglas:
 - Una o dos líneas, de {trato} ("usted" por defecto), amable y de vecino.
-- Sin amenazas, sin intereses, sin palabras legales ni de cobranza ("adeudo", "moroso", "requerimiento").
-- No inventes fechas ni montos.
+- Sin amenazas, sin intereses, sin palabras legales ni de cobranza ("adeudo", "deuda", "moroso", "requerimiento").
+- Escribe el saldo exactamente como viene: {saldo}. No inventes fechas ni otros montos.
 - Termina con un agradecimiento.
 
-Devuelve SOLO el texto del mensaje.
+Devuelve SOLO un JSON con la forma {"mensaje": "<texto>"}.
 
-Si no hay LLM disponible, el código usa la plantilla `textos.MENSAJE_PARA_CLIENTE`.
+Si no hay LLM disponible o la respuesta no cumple, el código usa la plantilla `textos.MENSAJE_PARA_CLIENTE`.
