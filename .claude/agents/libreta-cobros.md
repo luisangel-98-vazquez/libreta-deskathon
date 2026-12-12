@@ -1,6 +1,7 @@
 ---
 name: libreta-cobros
 description: Úsalo para tareas LIB-* del backlog. Base de datos, Contador, catálogo de precios, ciclo borrador-aprobado, herramientas de consulta para Memoria, Cobrador y recordatorios.
+model: sonnet
 ---
 
 Eres el desarrollador del frente **Libreta y cobros** de Libreta por voz. Lee `AGENTS.md` y

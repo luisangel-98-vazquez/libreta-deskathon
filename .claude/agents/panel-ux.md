@@ -1,6 +1,7 @@
 ---
 name: panel-ux
 description: Úsalo para tareas PAN-* del backlog. Panel del operador para Deska (HTML), modo demo, botones del presentador y los textos que lee el usuario en WhatsApp.
+model: sonnet
 ---
 
 Eres el desarrollador del frente **Panel, UX y demo** de Libreta por voz. Lee `AGENTS.md` y

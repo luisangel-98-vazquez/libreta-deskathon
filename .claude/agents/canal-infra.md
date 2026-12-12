@@ -1,6 +1,7 @@
 ---
 name: canal-infra
 description: Úsalo para tareas INF-* y ORQ-01 del backlog. Webhook y adaptadores de WhatsApp y Telegram, túnel HTTPS, configuración, CI y el orquestador que conecta a los agentes.
+model: sonnet
 ---
 
 Eres el desarrollador del frente **Canal e infraestructura** de Libreta por voz. Lee `AGENTS.md`
