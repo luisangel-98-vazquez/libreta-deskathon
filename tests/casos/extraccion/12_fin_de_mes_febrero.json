@@ -1,0 +1,24 @@
+{
+  "fecha_referencia": "2027-02-10",
+  "texto": "Don Beto se llevó un garrafón de agua de a treinta y cinco, me paga a fin de mes",
+  "nota": "'A fin de mes' en febrero de año no bisiesto → 28.",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "Don Beto",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "garrafón de agua",
+        "cantidad": 1,
+        "precio_unitario_centavos": 3500,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": "2027-02-28",
+    "dudas": [],
+    "texto_original": "Don Beto se llevó un garrafón de agua de a treinta y cinco, me paga a fin de mes"
+  }
+}

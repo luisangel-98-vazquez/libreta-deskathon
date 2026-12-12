@@ -1,0 +1,17 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "texto": "Doña Mari me dio ciento cincuenta a cuenta de lo que me debe",
+  "nota": "Abono con 'me dio a cuenta' y monto en palabras; 'lo que me debe' no lo vuelve cargo.",
+  "esperado": {
+    "intencion": "registrar_abono",
+    "cliente": {
+      "nombre": "Doña Mari",
+      "referencia": null
+    },
+    "conceptos": [],
+    "monto_mencionado_centavos": 15000,
+    "fecha_pago": null,
+    "dudas": [],
+    "texto_original": "Doña Mari me dio ciento cincuenta a cuenta de lo que me debe"
+  }
+}

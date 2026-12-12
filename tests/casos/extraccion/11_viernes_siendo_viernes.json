@@ -1,0 +1,24 @@
+{
+  "fecha_referencia": "2026-12-18",
+  "texto": "Apúntale a Chuy dos cigarros sueltos de a cinco, me paga el viernes",
+  "nota": "Hoy es viernes: 'el viernes' es el de la semana que entra, nunca hoy.",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "Chuy",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "cigarro suelto",
+        "cantidad": 2,
+        "precio_unitario_centavos": 500,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": "2026-12-25",
+    "dudas": [],
+    "texto_original": "Apúntale a Chuy dos cigarros sueltos de a cinco, me paga el viernes"
+  }
+}

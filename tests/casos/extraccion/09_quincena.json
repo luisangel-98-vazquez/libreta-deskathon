@@ -1,0 +1,24 @@
+{
+  "fecha_referencia": "2026-12-03",
+  "texto": "Le fié a Juanita tres kilos de tortilla de a veintidós, me paga en la quincena",
+  "nota": "Fecha relativa 'en la quincena' a principio de mes (jueves 3 → día 15). Cantidad en kilos con precio por kilo.",
+  "esperado": {
+    "intencion": "registrar_cargo",
+    "cliente": {
+      "nombre": "Juanita",
+      "referencia": null
+    },
+    "conceptos": [
+      {
+        "descripcion": "tortilla 1 kg",
+        "cantidad": 3,
+        "precio_unitario_centavos": 2200,
+        "precio_sugerido": false
+      }
+    ],
+    "monto_mencionado_centavos": null,
+    "fecha_pago": "2026-12-15",
+    "dudas": [],
+    "texto_original": "Le fié a Juanita tres kilos de tortilla de a veintidós, me paga en la quincena"
+  }
+}
