@@ -1,8 +1,9 @@
 """Datos de la demo y reinicio (LIB-02).
 
-Siembra "Tienda de Doña Lupe": catálogo de tiendita, tres clientes y un fiado APROBADO de
-Don Pepe por $50 del sábado anterior a hoy. Así, en la demo, "Don Pepe se llevó dos Coca de 600
-y un pan de ocho" deja su saldo en $94 y la Coca sale del catálogo (`precio_sugerido`).
+Siembra "Tienda de Doña Lupe": catálogo de tiendita, tres clientes y fiados APROBADOS del
+sábado anterior a hoy: Don Pepe por $50 y Doña Rosa por $260. Así, en la demo, "Don Pepe se
+llevó dos Coca de 600 y un pan de ocho" deja su saldo en $94 (la Coca sale del catálogo con
+`precio_sugerido`) y el abono de $100 de Rosa la deja en $160, como en `panel/demo-eventos.json`.
 
 - `sembrar` sólo inserta; `reiniciar` borra TODAS las tablas de la libreta (eventos incluidos)
   y vuelve a sembrar. Sembrar no registra eventos: el panel se arma sólo con eventos reales.
@@ -55,9 +56,24 @@ CLIENTES: tuple[tuple[str, str | None], ...] = (
     ("Juanita", "la de la casa azul"),
 )
 
-# El fiado de Don Pepe del sábado: una leche y unas Sabritas = $50 (lo suma contador.py).
+# Fiados aprobados del sábado: cliente -> (conceptos (descripción, cantidad), texto dicho).
+# Totales (los suma contador.py): Don Pepe $30 + $20 = $50.
+# Doña Rosa $96 + $72 + $60 + $32 = $260.
 FIADO_DON_PEPE: tuple[tuple[str, int], ...] = (("Leche 1 L", 1), ("Sabritas", 1))
 TEXTO_FIADO_DON_PEPE = "Don Pepe se llevó una leche de treinta y unas Sabritas de veinte"
+FIADO_DONA_ROSA: tuple[tuple[str, int], ...] = (
+    ("Huevo 1 kg", 2),
+    ("Tortillas 1 kg", 3),
+    ("Leche 1 L", 2),
+    ("Agua 1.5 L", 2),
+)
+TEXTO_FIADO_DONA_ROSA = (
+    "Doña Rosa se llevó dos kilos de huevo, tres de tortillas, dos leches y dos aguas grandes"
+)
+FIADOS: dict[str, tuple[tuple[tuple[str, int], ...], str]] = {
+    "Don Pepe": (FIADO_DON_PEPE, TEXTO_FIADO_DON_PEPE),
+    "Doña Rosa": (FIADO_DONA_ROSA, TEXTO_FIADO_DONA_ROSA),
+}
 HORA_FIADO = time(18, 30)  # hora local del sábado
 
 
@@ -94,22 +110,28 @@ def _precios() -> dict[str, int]:
     return dict(CATALOGO)
 
 
-def extraccion_fiado_don_pepe() -> Extraccion:
-    """La `Extraccion` (ya completa) que respalda el fiado sembrado de Don Pepe."""
+def extraccion_fiado(cliente: str) -> Extraccion:
+    """La `Extraccion` (ya completa) que respalda el fiado sembrado de `cliente` (ver FIADOS)."""
     precios = _precios()
+    conceptos, texto = FIADOS[cliente]
     return Extraccion(
         intencion=Intencion.registrar_cargo,
-        cliente=ClienteDicho(nombre="Don Pepe"),
+        cliente=ClienteDicho(nombre=cliente),
         conceptos=[
             Concepto(descripcion=d, cantidad=n, precio_unitario_centavos=precios[d])
-            for d, n in FIADO_DON_PEPE
+            for d, n in conceptos
         ],
-        texto_original=TEXTO_FIADO_DON_PEPE,
+        texto_original=texto,
     )
 
 
+def extraccion_fiado_don_pepe() -> Extraccion:
+    """La `Extraccion` (ya completa) que respalda el fiado sembrado de Don Pepe."""
+    return extraccion_fiado("Don Pepe")
+
+
 def sembrar(s: Session, telefono: str, hoy: date | None = None) -> Negocio:
-    """Inserta el negocio de la demo con su catálogo, clientes y el fiado de Don Pepe.
+    """Inserta el negocio de la demo con su catálogo, clientes y los fiados del sábado.
 
     No borra nada: si ya existe un negocio con ese teléfono, la base lo rechaza (es único).
     Para empezar de cero usa `reiniciar`.
@@ -129,19 +151,20 @@ def sembrar(s: Session, telefono: str, hoy: date | None = None) -> Negocio:
     s.add_all(clientes.values())
     s.flush()
 
-    extraccion = extraccion_fiado_don_pepe()
     local = datetime.combine(sabado_anterior(hoy), HORA_FIADO, ZoneInfo(config.zona_horaria))
-    s.add(
-        Movimiento(
-            negocio_id=negocio.id,
-            cliente_id=clientes["Don Pepe"].id,
-            tipo=TipoMovimiento.cargo,
-            total_centavos=contador.total_conceptos(extraccion.conceptos),
-            detalle_json=extraccion.model_dump(mode="json"),
-            estado=EstadoMovimiento.aprobado,
-            creado_en=local.astimezone(UTC),
+    for nombre in FIADOS:
+        extraccion = extraccion_fiado(nombre)
+        s.add(
+            Movimiento(
+                negocio_id=negocio.id,
+                cliente_id=clientes[nombre].id,
+                tipo=TipoMovimiento.cargo,
+                total_centavos=contador.total_conceptos(extraccion.conceptos),
+                detalle_json=extraccion.model_dump(mode="json"),
+                estado=EstadoMovimiento.aprobado,
+                creado_en=local.astimezone(UTC),
+            )
         )
-    )
     s.commit()
     s.refresh(negocio)
     return negocio

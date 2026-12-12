@@ -97,7 +97,7 @@ def test_don_pepe_debe_50_aprobados_del_sabado(s: Session):
     negocio = demo.sembrar(s, "5215550001111", hoy=MARTES)
     pepe = _cliente(s, "Don Pepe")
 
-    [mov] = s.exec(select(Movimiento)).all()
+    [mov] = s.exec(select(Movimiento).where(Movimiento.cliente_id == pepe.id)).all()
     assert mov.negocio_id == negocio.id and mov.cliente_id == pepe.id
     assert mov.tipo == TipoMovimiento.cargo
     assert mov.estado == EstadoMovimiento.aprobado
@@ -106,8 +106,8 @@ def test_don_pepe_debe_50_aprobados_del_sabado(s: Session):
 
     assert _saldo(s, pepe.id) == 5000
     assert contador.formato_pesos(_saldo(s, pepe.id)) == "$50"
-    for otro in s.exec(select(Cliente).where(Cliente.id != pepe.id)).all():
-        assert _saldo(s, otro.id) == 0  # saldo cero: no deben nada
+    assert _saldo(s, _cliente(s, "Doña Rosa").id) == 26000  # guion: abona $100 y queda en $160
+    assert _saldo(s, _cliente(s, "Juanita").id) == 0
 
     # creado_en se guarda en UTC; en hora local cae en el sábado anterior al martes.
     local = mov.creado_en.replace(tzinfo=UTC).astimezone(ZoneInfo(config.zona_horaria))
@@ -116,17 +116,19 @@ def test_don_pepe_debe_50_aprobados_del_sabado(s: Session):
 
 def test_detalle_del_fiado_es_una_extraccion_coherente(s: Session):
     demo.sembrar(s, "5215550001111", hoy=MARTES)
-    [mov] = s.exec(select(Movimiento)).all()
+    movs = s.exec(select(Movimiento)).all()
     precios = {p.concepto: p.precio_centavos for p in s.exec(select(Precio)).all()}
+    assert sorted(m.total_centavos for m in movs) == [5000, 26000]
 
-    extraccion = Extraccion.model_validate(mov.detalle_json)
-    assert extraccion.intencion == Intencion.registrar_cargo
-    assert extraccion.cliente.nombre == "Don Pepe"
-    assert contador.total_conceptos(extraccion.conceptos) == mov.total_centavos
-    for c in extraccion.conceptos:
-        assert c.precio_unitario_centavos == precios[c.descripcion.lower()]  # sale del catálogo
-        assert c.precio_sugerido is False
-    assert extraccion.texto_original
+    for mov in movs:
+        extraccion = Extraccion.model_validate(mov.detalle_json)
+        assert extraccion.intencion == Intencion.registrar_cargo
+        assert extraccion.cliente.nombre in demo.FIADOS
+        assert contador.total_conceptos(extraccion.conceptos) == mov.total_centavos
+        for c in extraccion.conceptos:
+            assert c.precio_unitario_centavos == precios[c.descripcion.lower()]  # del catálogo
+            assert c.precio_sugerido is False
+        assert extraccion.texto_original
 
 
 def test_sembrar_no_registra_eventos(s: Session):
@@ -255,7 +257,7 @@ def test_ids_empiezan_de_nuevo_tras_reiniciar(monkeypatch: pytest.MonkeyPatch):
             s.commit()
             assert e.id == 1
             # El reloj del movimiento sembrado viene de hoy en la zona del negocio.
-            mov = s.exec(select(Movimiento)).one()
+            mov = s.exec(select(Movimiento)).first()
             hoy = datetime.now(ZoneInfo(config.zona_horaria)).date()
             local = mov.creado_en.replace(tzinfo=UTC).astimezone(ZoneInfo(config.zona_horaria))
             assert local.date() == demo.sabado_anterior(hoy)

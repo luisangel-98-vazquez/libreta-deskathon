@@ -29,7 +29,8 @@ from app.db import Negocio, crear_tablas, engine  # noqa: E402
 from app.libreta.demo import (  # noqa: E402
     CATALOGO,
     CLIENTES,
-    extraccion_fiado_don_pepe,
+    FIADOS,
+    extraccion_fiado,
     reiniciar,
     sembrar,
     telefono_demo,
@@ -68,8 +69,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Negocio {negocio.id}: {negocio.nombre} (teléfono {negocio.telefono})")
     print("Catálogo: " + ", ".join(f"{d} {contador.formato_pesos(c)}" for d, c in CATALOGO))
     print("Clientes: " + ", ".join(nombre for nombre, _ in CLIENTES))
-    fiado = contador.total_conceptos(extraccion_fiado_don_pepe().conceptos)
-    print(f"Don Pepe: fiado aprobado del sábado por {contador.formato_pesos(fiado)}")
+    for nombre in FIADOS:
+        fiado = contador.total_conceptos(extraccion_fiado(nombre).conceptos)
+        print(f"{nombre}: fiado aprobado del sábado por {contador.formato_pesos(fiado)}")
     return 0
 
 
