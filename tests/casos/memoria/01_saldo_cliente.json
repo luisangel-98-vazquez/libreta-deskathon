@@ -1,0 +1,26 @@
+{
+  "fecha_referencia": "2026-12-15",
+  "pregunta": "¿Cuánto me debe Lupe?",
+  "movimientos": [
+    {
+      "cliente": "Lupe",
+      "tipo": "cargo",
+      "centavos": 15000,
+      "dia": 1
+    },
+    {
+      "cliente": "Lupe",
+      "tipo": "abono",
+      "centavos": 5600,
+      "dia": 2
+    }
+  ],
+  "herramienta": "saldo_cliente",
+  "argumentos": {
+    "nombre": "Lupe"
+  },
+  "respuesta_modelo": "Lupe te debe $94.",
+  "debe_contener": [
+    "$94"
+  ]
+}
