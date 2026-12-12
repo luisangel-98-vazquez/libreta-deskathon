@@ -376,6 +376,58 @@ def test_pendiente_caduca(s, canal_falso, llm_falso, monkeypatch):
     assert canal_falso.ultimo.texto == textos.NO_ENTENDI.format(entendido="gracias")
 
 
+def _chicle_sin_precio() -> dict[str, Any]:
+    return _extraccion(
+        cliente=Cliente(nombre="Don Pepe"), conceptos=[Concepto(descripcion="chicle", cantidad=2)]
+    )
+
+
+def test_nota_nueva_completa_descarta_la_pendiente(s, canal_falso, llm_falso):
+    _preparar_pepe(s)
+    llm_falso.json_respuestas += [_clasificacion(Intencion.registrar_cargo), _chicle_sin_precio()]
+    _correr(s, canal_falso, _mensaje("Don Pepe se llevó dos chicles"))
+    assert len(orquestador._pendientes) == 1
+
+    llm_falso.json_respuestas += [_clasificacion(Intencion.registrar_cargo), _nota_pepe()]
+    _correr(s, canal_falso, _mensaje(NOTA))
+
+    assert llm_falso.llamadas[-1].usuario == NOTA  # no se unió a los chicles
+    assert _movimientos(s)[-1].total_centavos == 4400
+    assert orquestador._pendientes == {}
+
+
+def test_respuesta_clasificada_como_nota_se_une_a_la_pendiente(s, canal_falso, llm_falso):
+    _preparar_pepe(s)
+    llm_falso.json_respuestas += [_clasificacion(Intencion.registrar_cargo), _chicle_sin_precio()]
+    _correr(s, canal_falso, _mensaje("Don Pepe se llevó dos chicles"))
+
+    sola = _extraccion(conceptos=[Concepto(descripcion="chicle", precio_unitario_centavos=500)])
+    unida = _extraccion(
+        cliente=Cliente(nombre="Don Pepe"),
+        conceptos=[Concepto(descripcion="chicle", cantidad=2, precio_unitario_centavos=500)],
+    )
+    llm_falso.json_respuestas += [_clasificacion(Intencion.registrar_cargo), sola, unida]
+    _correr(s, canal_falso, _mensaje("a cinco pesos"))
+
+    assert llm_falso.llamadas[-1].usuario == "Don Pepe se llevó dos chicles. a cinco pesos"
+    assert _movimientos(s)[-1].total_centavos == 1000
+    assert orquestador._pendientes == {}
+
+
+def test_la_pregunta_no_se_repite(s, canal_falso, llm_falso):
+    _preparar_pepe(s)
+    llm_falso.json_respuestas += [_clasificacion(Intencion.registrar_cargo), _chicle_sin_precio()]
+    _correr(s, canal_falso, _mensaje("Don Pepe se llevó dos chicles"))
+    assert canal_falso.ultimo.texto == textos.PRODUCTO_NUEVO.format(producto="chicle")
+
+    # La respuesta tampoco completa la nota: no se vuelve a preguntar.
+    llm_falso.json_respuestas += [_clasificacion(Intencion.otro), _chicle_sin_precio()]
+    _correr(s, canal_falso, _mensaje("pues no sé"))
+    assert canal_falso.ultimo.texto == textos.NOTA_INCOMPLETA
+    assert orquestador._pendientes == {}
+    assert _movimientos(s) == []
+
+
 def test_cliente_ambiguo_pregunta_cual(s, canal_falso, llm_falso):
     negocio = _negocio(s)
     _cliente(s, negocio, "Pepe Ruiz")
@@ -464,8 +516,8 @@ def test_corregir_por_voz_sin_movimientos(s, canal_falso, llm_falso):
     _negocio(s)
     llm_falso.json_respuestas.append(_clasificacion(Intencion.corregir))
     _correr(s, canal_falso, _mensaje("no, eran tres"))
-    assert canal_falso.ultimo.texto == textos.NOTA_NO_VIGENTE
-    assert _errores(s) == [{"paso": "correccion", "detalle": "MovimientoNoEncontrado"}]
+    assert canal_falso.ultimo.texto == textos.NADA_QUE_CORREGIR
+    assert _errores(s) == [{"paso": "correccion", "detalle": "SinBorradores"}]
 
 
 def test_corregir_un_movimiento_anulado(s, canal_falso, llm_falso):
@@ -487,8 +539,8 @@ def test_corregir_por_voz_no_anula_lo_guardado(s, canal_falso, llm_falso):
     _correr(s, canal_falso, _mensaje("no, eran tres"))
     s.refresh(guardado)
     assert guardado.estado == EstadoMovimiento.aprobado
-    assert canal_falso.ultimo.texto == textos.NOTA_NO_VIGENTE
-    assert _errores(s)[-1] == {"paso": "correccion", "detalle": "MovimientoNoEncontrado"}
+    assert canal_falso.ultimo.texto == textos.NADA_QUE_CORREGIR
+    assert _errores(s)[-1] == {"paso": "correccion", "detalle": "SinBorradores"}
 
 
 def test_boton_corregir_sobre_lo_guardado_no_lo_anula(s, canal_falso, llm_falso):
@@ -498,7 +550,7 @@ def test_boton_corregir_sobre_lo_guardado_no_lo_anula(s, canal_falso, llm_falso)
     _correr(s, canal_falso, _boton(f"corregir:{guardado.id}"))
     s.refresh(guardado)
     assert guardado.estado == EstadoMovimiento.aprobado
-    assert canal_falso.ultimo.texto == textos.NOTA_NO_VIGENTE
+    assert canal_falso.ultimo.texto == textos.YA_GUARDADA
     assert _errores(s)[-1] == {"paso": "correccion", "detalle": "MovimientoYaGuardado"}
 
 

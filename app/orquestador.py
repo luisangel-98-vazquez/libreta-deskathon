@@ -75,6 +75,7 @@ log = logging.getLogger("libreta.orquestador")
 
 CARPETA_AUDIOS = Path("audios")  # ignorada por git
 VIGENCIA_PENDIENTE_S = 10 * 60
+MAX_PREGUNTAS = 1  # la regla es UNA sola pregunta por nota
 GIRO_POR_DEFECTO = "tiendita"
 _MAX_VOCABULARIO = 40
 _MAX_ENTENDIDO = 80
@@ -94,12 +95,15 @@ class MovimientoYaGuardado(ValueError):
     """Sólo se corrigen borradores: lo aprobado no se anula sin que el dueño pulse Guardar."""
 
 
-_NOTA_NO_VIGENTE = (
-    MovimientoNoEncontrado,
-    MovimientoNoAprobable,
-    MovimientoYaAnulado,
-    MovimientoYaGuardado,
-)
+class _NoEsNotaCompleta(Exception):
+    """Interna: el mensaje solo no es una nota que se pueda anotar."""
+
+
+class SinBorradores(MovimientoNoEncontrado):
+    """El dueño quiere corregir, pero no hay ningún borrador por guardar."""
+
+
+_NOTA_NO_VIGENTE = (MovimientoNoEncontrado, MovimientoNoAprobable, MovimientoYaAnulado)
 _ERRORES_DE_CANAL = (WhatsAppError, TelegramError)
 
 
@@ -119,6 +123,7 @@ class _Turno:
     paso: str = "recepcionista"
     audio: Audio | None = None
     nota: tuple[str, int | None] | None = None  # (texto, id a corregir) de la nota en curso
+    preguntas_previas: int = 0  # preguntas ya hechas por la nota pendiente que se completa
 
     @property
     def negocio_id(self) -> int | None:
@@ -134,6 +139,7 @@ class _Pendiente:
     texto: str
     corrige_id: int | None
     creado: float
+    preguntas: int = 0
 
 
 _pendientes: dict[tuple[str, str], _Pendiente] = {}
@@ -147,8 +153,8 @@ def _pendiente_vigente(t: _Turno) -> _Pendiente | None:
     return pendiente
 
 
-def _guardar_pendiente(t: _Turno, texto: str, corrige_id: int | None) -> None:
-    _pendientes[t.clave] = _Pendiente(texto, corrige_id, time.monotonic())
+def _guardar_pendiente(t: _Turno, texto: str, corrige_id: int | None, preguntas: int = 0) -> None:
+    _pendientes[t.clave] = _Pendiente(texto, corrige_id, time.monotonic(), preguntas)
 
 
 def _olvidar_pendiente(t: _Turno) -> None:
@@ -187,9 +193,21 @@ async def _atender(t: _Turno) -> None:
         await _recorrido(t)
     except _PREGUNTAS as e:
         _registrar_error(t, e)
-        if t.nota is not None:
-            _guardar_pendiente(t, *t.nota)
-        await _avisar(t, _pregunta(e))
+        if t.preguntas_previas >= MAX_PREGUNTAS:  # ya se preguntó: se pide la nota completa
+            _olvidar_pendiente(t)
+            await _avisar(t, textos.NOTA_INCOMPLETA)
+        else:
+            if t.nota is not None:
+                _guardar_pendiente(t, *t.nota, preguntas=t.preguntas_previas + 1)
+            await _avisar(t, _pregunta(e))
+    except MovimientoYaGuardado as e:
+        _registrar_error(t, e)
+        _olvidar_pendiente(t)
+        await _avisar(t, textos.YA_GUARDADA)
+    except SinBorradores as e:
+        _registrar_error(t, e)
+        _olvidar_pendiente(t)
+        await _avisar(t, textos.NADA_QUE_CORREGIR)
     except _NOTA_NO_VIGENTE as e:
         _registrar_error(t, e)
         _olvidar_pendiente(t)
@@ -236,8 +254,11 @@ async def _recorrido(t: _Turno) -> None:
         return
 
     pendiente = _pendiente_vigente(t)
+    if pendiente is not None and await _es_nota_nueva(t, pendiente, clasificacion.intencion, texto):
+        return
     if pendiente is not None:
         # La respuesta a la única pregunta completa la nota que quedó pendiente.
+        t.preguntas_previas = pendiente.preguntas
         await _anotar(t, _unir(pendiente.texto, texto), pendiente.corrige_id)
     elif clasificacion.intencion in _REGISTRABLES:
         await _anotar(t, texto, None)
@@ -293,8 +314,31 @@ async def _consultar(t: _Turno, pregunta: str) -> None:
     await _responder(t, respuesta)
 
 
-async def _anotar(t: _Turno, texto: str, corrige_id: int | None) -> None:
-    """Escucha → completar → calcular → borrador con botones (o corrección de `corrige_id`)."""
+async def _es_nota_nueva(
+    t: _Turno, pendiente: _Pendiente, intencion: Intencion, texto: str
+) -> bool:
+    """¿El mensaje es una nota completa por sí sola, sin relación con la pendiente?
+
+    Sólo si se clasificó como cargo o abono (y la pendiente no es una corrección por botón) y
+    anotarlo solo no hace falta ninguna pregunta. Entonces se anota (queda su borrador) y se
+    descarta la pendiente. Si le falta algo, es la respuesta a la pregunta y se une.
+    """
+    if intencion not in _REGISTRABLES or pendiente.corrige_id is not None:
+        return False
+    try:
+        await _anotar(t, texto, None, tentativa=True)
+    except (*_PREGUNTAS, _NoEsNotaCompleta):
+        t.s.rollback()
+        return False
+    _olvidar_pendiente(t)
+    return True
+
+
+async def _anotar(t: _Turno, texto: str, corrige_id: int | None, tentativa: bool = False) -> None:
+    """Escucha → completar → calcular → borrador con botones (o corrección de `corrige_id`).
+
+    Con `tentativa` no contesta "no entendí": lanza _NoEsNotaCompleta y no toca la pendiente.
+    """
     t.nota = (texto, corrige_id)
 
     t.paso = "escucha"
@@ -306,6 +350,8 @@ async def _anotar(t: _Turno, texto: str, corrige_id: int | None) -> None:
     )
     _registrar(t, TipoEvento.extraccion, {"extraccion": extraccion.model_dump(mode="json")})
     if extraccion.dudas == [escucha.DUDA_SIN_EXTRACCION]:
+        if tentativa:
+            raise _NoEsNotaCompleta
         _olvidar_pendiente(t)
         await _no_entendi(t, texto)
         return
@@ -315,6 +361,8 @@ async def _anotar(t: _Turno, texto: str, corrige_id: int | None) -> None:
         anterior = _movimiento_del_negocio(t, corrige_id)
         extraccion = extraccion.model_copy(update={"intencion": _INTENCION_POR_TIPO[anterior.tipo]})
     if extraccion.intencion not in _REGISTRABLES:
+        if tentativa:
+            raise _NoEsNotaCompleta
         _olvidar_pendiente(t)
         await _no_entendi(t, texto)
         return
@@ -530,7 +578,7 @@ def _ultimo_vigente(t: _Turno) -> Movimiento:
         .order_by(Movimiento.id.desc())
     ).first()
     if movimiento is None:
-        raise MovimientoNoEncontrado("No hay borradores para corregir")
+        raise SinBorradores("No hay borradores para corregir")
     return movimiento
 
 
